@@ -45,10 +45,10 @@ const Admin = () => {
     setLoading(true);
     try {
       const [usersRes, assistantsRes, convsRes, msgsRes] = await Promise.all([
-        supabase.from('gov_ai.perfis').select('*').order('created_at', { ascending: false }),
-        supabase.from('gov_ai.assistentes').select('*'),
-        supabase.from('gov_ai.conversas').select('id', { count: 'exact' }),
-        supabase.from('gov_ai.mensagens').select('id', { count: 'exact' })
+        supabase.from('perfis').select('*').order('created_at', { ascending: false }),
+        supabase.from('assistentes').select('*'),
+        supabase.from('conversas').select('id', { count: 'exact' }),
+        supabase.from('mensagens').select('id', { count: 'exact' })
       ]);
 
       if (usersRes.data) setUsers(usersRes.data);
@@ -70,7 +70,7 @@ const Admin = () => {
 
   const toggleUserStatus = async (userId: string, currentStatus: boolean) => {
     const { error } = await supabase
-      .from('gov_ai.perfis')
+      .from('perfis')
       .update({ ativo: !currentStatus })
       .eq('id', userId);
 
@@ -84,7 +84,7 @@ const Admin = () => {
 
   const promoteToAdmin = async (userId: string) => {
     const { error } = await supabase
-      .from('gov_ai.perfis')
+      .from('perfis')
       .update({ perfil: 'admin' })
       .eq('id', userId);
 

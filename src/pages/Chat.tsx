@@ -56,7 +56,7 @@ const Chat = () => {
   };
 
   const fetchAssistants = async () => {
-    const { data } = await supabase.from('gov_ai.assistentes').select('*').eq('ativo', true);
+    const { data } = await supabase.from('assistentes').select('*').eq('ativo', true);
     if (data) {
       setAssistants(data);
       if (data.length > 0) setSelectedAssistant(data[0]);
@@ -66,7 +66,7 @@ const Chat = () => {
   const fetchConversations = async () => {
     if (!profile) return;
     const { data } = await supabase
-      .from('gov_ai.conversas')
+      .from('conversas')
       .select('*')
       .eq('user_id', profile.id)
       .order('created_at', { ascending: false });
@@ -75,7 +75,7 @@ const Chat = () => {
 
   const fetchMessages = async (conversaId: string) => {
     const { data } = await supabase
-      .from('gov_ai.mensagens')
+      .from('mensagens')
       .select('*')
       .eq('conversa_id', conversaId)
       .order('created_at', { ascending: true });
@@ -93,7 +93,7 @@ const Chat = () => {
     
     if (!conversaId) {
       conversaId = crypto.randomUUID();
-      const { error: convError } = await supabase.from('gov_ai.conversas').insert({
+      const { error: convError } = await supabase.from('conversas').insert({
         id: conversaId,
         user_id: profile.id,
         assistente_id: selectedAssistant.id,

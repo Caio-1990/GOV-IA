@@ -10,7 +10,7 @@ export function useAuth() {
 
   const fetchProfile = async (userId: string) => {
     try {
-      const res = await supabase.from('gov_ai.perfis').select('*').eq('id', userId).single();
+      const res = await supabase.from('perfis').select('*').eq('id', userId).single();
       const data = (res as any).data;
       const error = (res as any).error;
       if (!error && data) {
