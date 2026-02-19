@@ -3,11 +3,36 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://ycgthzjryxkyyticrogj.supabase.co';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-// Configura o cliente para usar o schema 'gov_ai' por padrão
+const ACCEPT_PROFILE_HEADER = 'gov_ai';
+
+const ensureAcceptProfileHeader = (init?: RequestInit) => {
+  const headers = new Headers(init?.headers);
+  headers.set('Accept-Profile', ACCEPT_PROFILE_HEADER);
+  return headers;
+};
+
+const customFetch = (input: RequestInfo, init?: RequestInit) => {
+  return fetch(input, {
+    ...init,
+    headers: ensureAcceptProfileHeader(init),
+  });
+};
+
+// Configura o cliente para usar o schema 'gov_ai' por padrão e habilita opções de auth.
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   db: {
-    schema: 'gov_ai'
-  }
+    schema: ACCEPT_PROFILE_HEADER,
+  },
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+  },
+  fetch: customFetch,
+  global: {
+    headers: {
+      'Accept-Profile': ACCEPT_PROFILE_HEADER,
+    },
+  },
 });
 
 export type Profile = {
