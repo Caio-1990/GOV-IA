@@ -24,7 +24,7 @@ const Login = () => {
       if (error) throw error;
 
       const { data: profile, error: profileError } = await supabase
-        .from('perfis')
+        .from('gov_ai.perfis')
         .select('*')
         .eq('id', data.user.id)
         .single();

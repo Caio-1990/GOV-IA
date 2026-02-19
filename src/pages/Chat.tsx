@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase, type Assistant, type Conversation, type Message } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
-import { GovButton } from '@/components/UI/GovButton';
+import { GovButton } from '@/components/ui/GovButton';
 import { 
   Shield, 
   Plus, 
@@ -56,7 +56,7 @@ const Chat = () => {
   };
 
   const fetchAssistants = async () => {
-    const { data } = await supabase.from('assistentes').select('*').eq('ativo', true);
+    const { data } = await supabase.from('gov_ai.assistentes').select('*').eq('ativo', true);
     if (data) {
       setAssistants(data);
       if (data.length > 0) setSelectedAssistant(data[0]);
@@ -66,7 +66,7 @@ const Chat = () => {
   const fetchConversations = async () => {
     if (!profile) return;
     const { data } = await supabase
-      .from('conversas')
+      .from('gov_ai.conversas')
       .select('*')
       .eq('user_id', profile.id)
       .order('created_at', { ascending: false });
@@ -75,7 +75,7 @@ const Chat = () => {
 
   const fetchMessages = async (conversaId: string) => {
     const { data } = await supabase
-      .from('mensagens')
+      .from('gov_ai.mensagens')
       .select('*')
       .eq('conversa_id', conversaId)
       .order('created_at', { ascending: true });
@@ -93,7 +93,7 @@ const Chat = () => {
     
     if (!conversaId) {
       conversaId = crypto.randomUUID();
-      const { error: convError } = await supabase.from('conversas').insert({
+      const { error: convError } = await supabase.from('gov_ai.conversas').insert({
         id: conversaId,
         user_id: profile.id,
         assistente_id: selectedAssistant.id,
