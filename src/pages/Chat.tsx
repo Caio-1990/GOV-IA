@@ -32,6 +32,8 @@ const Chat = () => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const WEBHOOK_URL = import.meta.env.VITE_N8N_WEBHOOK_URL || 'https://n8n.flowbee.com.br/webhook/gov-ai-chat';
+
   useEffect(() => {
     fetchAssistants();
     fetchConversations();
@@ -89,7 +91,6 @@ const Chat = () => {
     
     let conversaId = activeConversation;
     
-    // Se não houver conversa ativa, cria uma nova
     if (!conversaId) {
       conversaId = crypto.randomUUID();
       const { error: convError } = await supabase.from('conversas').insert({
@@ -108,7 +109,6 @@ const Chat = () => {
       fetchConversations();
     }
 
-    // Adiciona mensagem do usuário localmente (otimista)
     const newUserMsg: Message = {
       id: crypto.randomUUID(),
       conversa_id: conversaId,
@@ -121,7 +121,7 @@ const Chat = () => {
     setIsTyping(true);
 
     try {
-      const response = await fetch('https://n8n.flowbee.com.br/webhook/gov-ai-chat', {
+      const response = await fetch(WEBHOOK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -136,7 +136,6 @@ const Chat = () => {
 
       const data = await response.json();
       
-      // Adiciona resposta do assistente
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         conversa_id: conversaId,
@@ -161,7 +160,6 @@ const Chat = () => {
 
   return (
     <div className="flex h-screen bg-[#1C1C1E] text-[#F8F9FA] overflow-hidden">
-      {/* Sidebar Esquerda - Histórico */}
       <aside className={cn(
         "fixed inset-y-0 left-0 z-50 w-72 bg-[#1A2F5A]/40 backdrop-blur-xl border-r border-[#2D6A4F]/20 flex flex-col transition-transform duration-300 lg:relative lg:translate-x-0",
         !sidebarOpen && "-translate-x-full"
@@ -220,9 +218,7 @@ const Chat = () => {
         </div>
       </aside>
 
-      {/* Área Central - Chat */}
       <main className="flex-1 flex flex-col relative min-w-0">
-        {/* Header Mobile */}
         <header className="lg:hidden p-4 border-b border-[#2D6A4F]/20 flex items-center justify-between bg-[#1C1C1E]">
           <button onClick={() => setSidebarOpen(true)}>
             <Menu className="w-6 h-6" />
@@ -231,7 +227,6 @@ const Chat = () => {
           <div className="w-6" />
         </header>
 
-        {/* Header Chat */}
         <div className="px-8 py-4 border-b border-[#2D6A4F]/10 flex items-center justify-between bg-[#1C1C1E]/80 backdrop-blur-md z-10">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-xl bg-[#1B4332]/20 border border-[#2D6A4F]/30 flex items-center justify-center">
@@ -247,7 +242,6 @@ const Chat = () => {
           </div>
         </div>
 
-        {/* Mensagens */}
         <div className="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto">
@@ -299,7 +293,6 @@ const Chat = () => {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Input */}
         <div className="p-8 pt-0">
           <form onSubmit={handleSendMessage} className="relative">
             <textarea
@@ -334,7 +327,6 @@ const Chat = () => {
         </div>
       </main>
 
-      {/* Sidebar Direita - Assistentes */}
       <aside className="hidden xl:flex w-80 bg-[#1C1C1E] border-l border-[#2D6A4F]/20 flex-col">
         <div className="p-6 border-b border-[#2D6A4F]/10">
           <h3 className="font-sora font-bold text-lg mb-1">Assistentes</h3>
