@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://ycgthzjryxkyyticrogj.supabase.co';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const supabaseUrl = 'https://ycgthzjryxkyyticrogj.supabase.co';
+const supabaseAnonKey = 'tem no .env.local';
 
 const ACCEPT_PROFILE_HEADER = 'gov_ai';
 
