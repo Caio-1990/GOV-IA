@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { supabase, type Profile, type Assistant } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
-import { GovCard } from '@/components/UI/GovCard';
-import { GovButton } from '@/components/UI/GovButton';
-import { 
-  Users, 
-  MessageSquare, 
-  TrendingUp, 
-  DollarSign, 
-  Shield, 
-  CheckCircle, 
+import { GovCard } from '@/components/ui/GovCard';
+import { GovButton } from '@/components/ui/GovButton';
+import {
+  Users,
+  MessageSquare,
+  TrendingUp,
+  DollarSign,
+  Shield,
+  CheckCircle,
   XCircle,
   Settings,
   History,

@@ -8,57 +8,89 @@ export function useAuth() {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const getSession = async () => {
-      try {
-        const { data: { session }, error } = await supabase.auth.getSession();
-        if (error) throw error;
-
-        if (session) {
-          setUser(session.user);
-          await fetchProfile(session.user.id);
-        }
-      } catch (error) {
-        console.error("Erro ao buscar sessão:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    getSession();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (session) {
-        setUser(session.user);
-        await fetchProfile(session.user.id);
-      } else {
-        setUser(null);
-        setProfile(null);
-      }
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
   const fetchProfile = async (userId: string) => {
     try {
-      const { data, error } = await supabase
-        .from('perfis')
-        .select('*')
-        .eq('id', userId)
-        .single();
-
+      const res = await supabase.from('perfis').select('*').eq('id', userId).single();
+      const data = (res as any).data;
+      const error = (res as any).error;
       if (!error && data) {
         setProfile(data);
       }
-    } catch (error) {
-      console.error("Erro ao buscar perfil:", error);
+    } catch (err) {
+      console.error('Erro ao buscar perfil:', err);
     }
   };
 
+  useEffect(() => {
+    let mounted = true;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    const init = async () => {
+      try {
+        const res = await supabase.auth.getSession();
+        const session = (res as any)?.data?.session ?? null;
+        if (session && mounted) {
+          setUser(session.user);
+          // fetch profile but don't block rendering
+          fetchProfile(session.user.id);
+        }
+      } catch (err) {
+        console.error('Erro ao buscar sessão:', err);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    // safety timeout: ensure we don't stay loading forever
+    timeoutId = setTimeout(() => {
+      if (mounted) {
+        console.warn('Auth initialization timed out, proceeding without session.');
+        setLoading(false);
+      }
+    }, 6000);
+
+    init();
+
+    // Subscribe to auth changes - handle different return shapes safely
+    const listener = supabase.auth.onAuthStateChange((_event: any, session: any) => {
+      try {
+        if (session) {
+          setUser(session.user);
+          fetchProfile(session.user.id);
+        } else {
+          setUser(null);
+          setProfile(null);
+        }
+      } catch (e) {
+        console.error('Erro no listener de auth:', e);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    });
+
+    // Cleanup safely depending on the listener shape
+    return () => {
+      mounted = false;
+      if (timeoutId) clearTimeout(timeoutId);
+      try {
+        const maybeSub = (listener as any)?.data?.subscription ?? (listener as any)?.subscription ?? null;
+        if (maybeSub && typeof maybeSub.unsubscribe === 'function') {
+          maybeSub.unsubscribe();
+        } else if (typeof (listener as any)?.unsubscribe === 'function') {
+          (listener as any).unsubscribe();
+        }
+      } catch (e) {
+        // ignore
+      }
+    };
+  }, []);
+
   const signOut = async () => {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } catch (err) {
+      console.error('Erro ao deslogar:', err);
+    }
     navigate('/login');
   };
 

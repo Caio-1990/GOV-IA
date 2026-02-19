@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
-import { GovButton } from '@/components/UI/GovButton';
+import { GovButton } from '@/components/ui/GovButton';
 import { Shield, Lock, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 
