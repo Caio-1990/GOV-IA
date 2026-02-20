@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { supabase, type Assistant, type Conversation, type Message } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { GovButton } from '@/components/ui/GovButton';
-import { Shield, Plus, Send } from 'lucide-react';
+import { Shield, Plus, Send, User, LogOut } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -271,14 +271,6 @@ const Chat = () => {
           <p className="text-xs uppercase tracking-[0.4em] text-[#F8F9FA]/70 mt-1">
             Assistentes Vivos
           </p>
-          <p className="text-sm mt-2">Usuário: {profile?.nome}</p>
-          <GovButton
-            type="button"
-            className="mt-4 w-full rounded-2xl py-3 font-semibold"
-            onClick={handleLogout}
-          >
-            Sair
-          </GovButton>
         </div>
         <div className="px-6 pb-6">
           <GovButton
@@ -435,6 +427,29 @@ const Chat = () => {
           </section>
 
           <section className="hidden xl:flex w-72 flex-col border-l border-[#2D6A4F]/30 bg-[#080D18]/80">
+            <div className="px-6 pt-6 pb-4 border-b border-[#2D6A4F]/30 space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2D6A4F]/50 bg-[#0F1625]/60">
+                  <User className="h-6 w-6 text-[#D4A017]" />
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.5em] text-[#F8F9FA]/50">
+                    Usuário conectado
+                  </p>
+                  <p className="text-sm font-semibold text-[#F8F9FA]">
+                    {profile?.nome ?? 'Usuário'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex w-full items-center justify-center gap-3 rounded-2xl border border-[#2D6A4F]/40 bg-[#1B4332]/30 px-4 py-3 text-sm font-semibold text-[#F8F9FA] transition hover:border-[#D4A017] hover:bg-[#1B4332]/70"
+              >
+                <LogOut className="h-4 w-4 text-[#D4A017]" />
+                Sair
+              </button>
+            </div>
             <div className="px-6 py-5">
               <p className="text-xs uppercase tracking-[0.4em] text-[#F8F9FA]/60 mb-1">
                 Histórico
@@ -445,6 +460,7 @@ const Chat = () => {
             </div>
             <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
               {conversations.length > 0 ? (
+
                 conversations.map((conversation) => {
                   const isActive = conversation.id === activeConversation;
                   return (
