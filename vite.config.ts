@@ -7,6 +7,8 @@ export default defineConfig(() => ({
   server: {
     host: "::",
     port: 8080,
+    // 👇 O "as true" força o TypeScript a aceitar a configuração
+    allowedHosts: true as true,
   },
   plugins: [dyadComponentTagger(), react()],
   resolve: {
