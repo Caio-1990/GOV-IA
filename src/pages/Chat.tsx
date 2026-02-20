@@ -319,34 +319,6 @@ const Chat = () => {
 
       <div className="flex flex-1 flex-col">
         {isMobile && (
-          <div className="border-b border-[#2D6A4F]/30 bg-[#02040A]/90 px-4 py-4">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2D6A4F]/50 bg-[#0F1625]/60">
-                  <User className="h-6 w-6 text-[#D4A017]" />
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-[0.5em] text-[#F8F9FA]/50">
-                    Usuário
-                  </p>
-                  <p className="text-base font-semibold text-[#F8F9FA]">
-                    {profile?.nome ?? 'Usuário'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex items-center gap-2 rounded-2xl border border-[#2D6A4F]/40 bg-[#1B4332]/30 px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A017] transition hover:border-[#D4A017] hover:bg-[#1B4332]/60"
-              >
-                <LogOut className="h-4 w-4" />
-                Sair
-              </button>
-            </div>
-          </div>
-        )}
-
-        {isMobile && (
           <div className="border-b border-[#2D6A4F]/20 bg-[#02040A]/90 px-4 py-3 flex items-center justify-between">
             <div>
               <p className="text-[10px] uppercase tracking-[0.5em] text-[#F8F9FA]/50">Histórico</p>
@@ -463,6 +435,30 @@ const Chat = () => {
               )}
               <div ref={messagesEndRef} />
             </div>
+
+            {isMobile && (
+              <div className="border-t border-[#2D6A4F]/30 bg-[#02040A]/90 px-4 py-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2D6A4F]/50 bg-[#0F1625]/60">
+                    <User className="h-6 w-6 text-[#D4A017]" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-[0.5em] text-[#F8F9FA]/50">
+                      {profile?.nome ?? 'Usuário'}
+                    </p>
+                    <p className="text-xs text-[#F8F9FA]/60">Conectado</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex items-center gap-2 rounded-2xl border border-[#2D6A4F]/40 bg-[#1B4332]/30 px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A017] transition hover:border-[#D4A017] hover:bg-[#1B4332]/60"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sair
+                </button>
+              </div>
+            )}
 
             <form
               onSubmit={handleSendMessage}
