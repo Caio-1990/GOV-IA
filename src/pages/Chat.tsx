@@ -138,11 +138,12 @@ const Chat = () => {
 
       const data = await response.json();
       
+      // Ajustado para ler data.mensagem.content conforme solicitado
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         conversa_id: conversaId,
         role: 'assistant',
-        content: data.resposta || 'Desculpe, não consegui processar sua solicitação.',
+        content: data.mensagem?.content || 'Desculpe, não consegui processar sua solicitação.',
         created_at: new Date().toISOString()
       };
       
