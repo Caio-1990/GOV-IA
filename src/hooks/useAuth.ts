@@ -10,11 +10,15 @@ export function useAuth() {
 
   const fetchProfile = async (userId: string) => {
     try {
-      const res = await supabase.from('perfis').select('*').eq('id', userId).single();
-      const data = (res as any).data;
-      const error = (res as any).error;
+      const { data, error } = await supabase
+        .schema('gov_ai')
+        .from('perfis')
+        .select('*')
+        .eq('id', userId)
+        .single();
+      
       if (!error && data) {
-        setProfile(data);
+        setProfile(data as Profile);
       }
     } catch (err) {
       console.error('Erro ao buscar perfil:', err);
@@ -23,15 +27,12 @@ export function useAuth() {
 
   useEffect(() => {
     let mounted = true;
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     const init = async () => {
       try {
-        const res = await supabase.auth.getSession();
-        const session = (res as any)?.data?.session ?? null;
+        const { data: { session } } = await supabase.auth.getSession();
         if (session && mounted) {
           setUser(session.user);
-          // fetch profile but don't block rendering
           fetchProfile(session.user.id);
         }
       } catch (err) {
@@ -41,56 +42,27 @@ export function useAuth() {
       }
     };
 
-    // safety timeout: ensure we don't stay loading forever
-    timeoutId = setTimeout(() => {
-      if (mounted) {
-        console.warn('Auth initialization timed out, proceeding without session.');
-        setLoading(false);
-      }
-    }, 6000);
-
     init();
 
-    // Subscribe to auth changes - handle different return shapes safely
-    const listener = supabase.auth.onAuthStateChange((_event: any, session: any) => {
-      try {
-        if (session) {
-          setUser(session.user);
-          fetchProfile(session.user.id);
-        } else {
-          setUser(null);
-          setProfile(null);
-        }
-      } catch (e) {
-        console.error('Erro no listener de auth:', e);
-      } finally {
-        if (mounted) setLoading(false);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        setUser(session.user);
+        fetchProfile(session.user.id);
+      } else {
+        setUser(null);
+        setProfile(null);
       }
+      if (mounted) setLoading(false);
     });
 
-    // Cleanup safely depending on the listener shape
     return () => {
       mounted = false;
-      if (timeoutId) clearTimeout(timeoutId);
-      try {
-        const maybeSub = (listener as any)?.data?.subscription ?? (listener as any)?.subscription ?? null;
-        if (maybeSub && typeof maybeSub.unsubscribe === 'function') {
-          maybeSub.unsubscribe();
-        } else if (typeof (listener as any)?.unsubscribe === 'function') {
-          (listener as any).unsubscribe();
-        }
-      } catch (e) {
-        // ignore
-      }
+      subscription.unsubscribe();
     };
   }, []);
 
   const signOut = async () => {
-    try {
-      await supabase.auth.signOut();
-    } catch (err) {
-      console.error('Erro ao deslogar:', err);
-    }
+    await supabase.auth.signOut();
     navigate('/login');
   };
 

@@ -24,6 +24,7 @@ const Login = () => {
       if (error) throw error;
 
       const { data: profile, error: profileError } = await supabase
+        .schema('gov_ai')
         .from('perfis')
         .select('*')
         .eq('id', data.user.id)
@@ -52,15 +53,12 @@ const Login = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#1A2F5A] bg-gradient-to-br from-[#1A2F5A] via-[#1C1C1E] to-[#1B4332] p-4">
-      <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(#D4A017 0.5px, transparent 0.5px)', backgroundSize: '24px 24px' }}></div>
-      
       <div className="w-full max-w-md z-10">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-[#1B4332] border-2 border-[#D4A017] shadow-[0_0_30px_rgba(212,160,23,0.2)] mb-4">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-[#1B4332] border-2 border-[#D4A017] mb-4">
             <Shield className="w-10 h-10 text-[#D4A017]" />
           </div>
-          <h1 className="text-4xl font-bold text-[#F8F9FA] font-sora tracking-tight">Gov IA</h1>
-          <p className="text-[#F8F9FA]/60 mt-2 font-medium">Sistema de Inteligência Artificial</p>
+          <h1 className="text-4xl font-bold text-[#F8F9FA] font-sora">Gov IA</h1>
           <p className="text-[#D4A017] text-sm font-semibold uppercase tracking-widest mt-1">Polícia Penal de Goiás</p>
         </div>
 
@@ -75,7 +73,7 @@ const Login = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-[#1A2F5A]/30 border border-[#2D6A4F]/30 rounded-lg py-3 pl-10 pr-4 text-[#F8F9FA] focus:outline-none focus:border-[#D4A017] transition-colors"
+                  className="w-full bg-[#1A2F5A]/30 border border-[#2D6A4F]/30 rounded-lg py-3 pl-10 pr-4 text-[#F8F9FA] focus:outline-none focus:border-[#D4A017]"
                   placeholder="exemplo@policiapenal.go.gov.br"
                 />
               </div>
@@ -90,7 +88,7 @@ const Login = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-[#1A2F5A]/30 border border-[#2D6A4F]/30 rounded-lg py-3 pl-10 pr-4 text-[#F8F9FA] focus:outline-none focus:border-[#D4A017] transition-colors"
+                  className="w-full bg-[#1A2F5A]/30 border border-[#2D6A4F]/30 rounded-lg py-3 pl-10 pr-4 text-[#F8F9FA] focus:outline-none focus:border-[#D4A017]"
                   placeholder="••••••••"
                 />
               </div>
@@ -110,10 +108,6 @@ const Login = () => {
             </p>
           </div>
         </div>
-        
-        <p className="text-center text-[#F8F9FA]/30 text-xs mt-8">
-          © 2024 Governo do Estado de Goiás - Uso Restrito e Monitorado
-        </p>
       </div>
     </div>
   );
