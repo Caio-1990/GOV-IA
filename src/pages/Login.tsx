@@ -58,13 +58,12 @@ const Login = () => {
             <Shield className="w-10 h-10 text-[#D4A017]" />
           </div>
           <h1 className="text-4xl font-bold text-[#F8F9FA] font-sora">Gov IA</h1>
-          <p className="text-[#D4A017] text-sm font-semibold uppercase tracking-widest mt-1">Polícia Penal de Goiás</p>
         </div>
 
         <div className="bg-[#1C1C1E]/80 backdrop-blur-xl border border-[#2D6A4F]/30 rounded-2xl p-8 shadow-2xl">
           <form onSubmit={handleLogin} className="space-y-6">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[#F8F9FA]/80 ml-1">E-mail Institucional</label>
+              <label className="text-sm font-medium text-[#F8F9FA]/80 ml-1">E-mail</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#2D6A4F]" />
                 <input
@@ -73,7 +72,7 @@ const Login = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-[#1A2F5A]/30 border border-[#2D6A4F]/30 rounded-lg py-3 pl-10 pr-4 text-[#F8F9FA] focus:outline-none focus:border-[#D4A017]"
-                  placeholder="exemplo@policiapenal.go.gov.br"
+                  placeholder="exemplo@dominio.com"
                 />
               </div>
             </div>

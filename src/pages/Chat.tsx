@@ -255,6 +255,11 @@ const Chat = () => {
     }).format(new Date(value));
   };
 
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    toast.success('Você saiu do aplicativo.');
+  };
+
   return (
     <div className="flex min-h-screen bg-[#050B17] text-[#F8F9FA]">
       <aside className="w-72 bg-gradient-to-b from-[#0F1A2E]/80 to-[#0B1221] border-r border-[#2D6A4F]/40 shadow-2xl">
@@ -266,6 +271,14 @@ const Chat = () => {
           <p className="text-xs uppercase tracking-[0.4em] text-[#F8F9FA]/70 mt-1">
             Assistentes Vivos
           </p>
+          <p className="text-sm mt-2">Usuário: {profile?.nome}</p>
+          <GovButton
+            type="button"
+            className="mt-4 w-full rounded-2xl py-3 font-semibold"
+            onClick={handleLogout}
+          >
+            Sair
+          </GovButton>
         </div>
         <div className="px-6 pb-6">
           <GovButton
@@ -349,7 +362,8 @@ const Chat = () => {
                       'max-w-[85%] rounded-3xl px-5 py-3 shadow-[0_20px_45px_rgba(0,0,0,0.45)] transition',
                       msg.role === 'user'
                         ? 'self-end bg-[#1E4126] text-[#F8F9FA]'
-                        : 'self-start bg-[#0F1625] border border-[#2D6A4F]/30 text-[#F8F9FA]',
+                        :```tsx
+'self-start bg-[#0F1625] border border-[#2D6A4F]/30 text-[#F8F9FA]',
                     )}
                   >
                     <div className="text-sm leading-relaxed text-[#F8F9FA]">
