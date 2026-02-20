@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase, type Assistant, type Conversation, type Message } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { GovButton } from '@/components/ui/GovButton';
@@ -13,49 +13,76 @@ const Chat = () => {
   const [selectedAssistant, setSelectedAssistant] = useState<Assistant | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]); // Definindo a variável messages corretamente
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
+  const [loadingAssistants, setLoadingAssistants] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (profile) {
-      fetchAssistants();
-      fetchConversations();
+      void fetchAssistants();
+      void fetchConversations();
     }
   }, [profile]);
 
   useEffect(() => {
-    if (activeConversation) {
-      fetchMessages(activeConversation);
-    } else {
+    if (!activeConversation) {
       setMessages([]);
+      return;
     }
+
+    void fetchMessages(activeConversation);
   }, [activeConversation]);
 
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
   const fetchAssistants = async () => {
-    const { data, error } = await supabase.from('assistentes').select('*').eq('ativo', true);
+    setLoadingAssistants(true);
+
+    const { data, error } = await supabase
+      .from('assistentes')
+      .select('*')
+      .eq('ativo', true)
+      .order('nome');
+
+    setLoadingAssistants(false);
+
     if (error) {
       toast.error('Erro ao buscar assistentes.');
       return;
     }
+
     if (data) {
-      setAssistants(data as Assistant[]);
-      if (data.length > 0) setSelectedAssistant(data[0] as Assistant);
+      const assistantsData = data as Assistant[];
+      setAssistants(assistantsData);
+      setSelectedAssistant((prev) => prev ?? assistantsData[0] ?? null);
     }
   };
 
   const fetchConversations = async () => {
     if (!profile) return;
+
     const { data, error } = await supabase
       .from('conversas')
       .select('*')
       .eq('user_id', profile.id)
       .order('created_at', { ascending: false });
+
     if (error) {
       toast.error('Erro ao buscar conversas.');
       return;
     }
-    if (data) setConversations(data as Conversation[]);
+
+    if (data) {
+      const conversationsData = data as Conversation[];
+      setConversations(conversationsData);
+      setActiveConversation((prev) => prev ?? conversationsData[0]?.id ?? null);
+    } else {
+      setConversations([]);
+    }
   };
 
   const fetchMessages = async (conversaId: string) => {
@@ -64,111 +91,272 @@ const Chat = () => {
       .select('*')
       .eq('conversa_id', conversaId)
       .order('created_at', { ascending: true });
+
     if (error) {
       toast.error('Erro ao buscar mensagens.');
       return;
     }
-    if (data) setMessages(data as Message[]);
+
+    if (data) {
+      setMessages(data as Message[]);
+    }
+  };
+
+  const handleConversationSelect = (conversationId: string) => {
+    setActiveConversation(conversationId);
+  };
+
+  const startNewChat = () => {
+    setActiveConversation(null);
+    setMessages([]);
+    setInput('');
+  };
+
+  const handleAssistantSelect = (assistant: Assistant) => {
+    setSelectedAssistant(assistant);
+    startNewChat();
   };
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!input.trim() || !selectedAssistant || !profile) return;
 
+    setIsSending(true);
     const userMessage = input.trim();
     setInput('');
-    
+
     let conversaId = activeConversation;
-    
+
     if (!conversaId) {
       conversaId = crypto.randomUUID();
       const { error: convError } = await supabase.from('conversas').insert({
         id: conversaId,
         user_id: profile.id,
         assistente_id: selectedAssistant.id,
-        titulo: userMessage.substring(0, 30) + '...'
+        titulo: `${selectedAssistant.nome}: ${userMessage.substring(0, 40)}`
       });
-      
+
       if (convError) {
         toast.error('Erro ao iniciar conversa.');
+        setIsSending(false);
         return;
       }
-      
+
       setActiveConversation(conversaId);
-      fetchConversations();
+      void fetchConversations();
     }
 
-    const newUserMsg: Message = {
+    const newUserMessage: Message = {
       id: crypto.randomUUID(),
       conversa_id: conversaId,
       role: 'user',
       content: userMessage,
       created_at: new Date().toISOString()
     };
-    
-    setMessages(prev => [...prev, newUserMsg]);
 
-    // Aqui você pode adicionar a lógica para enviar a mensagem ao assistente
+    setMessages((prev) => [...prev, newUserMessage]);
+    const { error: msgError } = await supabase.from('mensagens').insert(newUserMessage);
 
+    if (msgError) {
+      toast.error('Erro ao salvar mensagem.');
+    }
+
+    setIsSending(false);
+  };
+
+  const formatDate = (value: string) => {
+    return new Intl.DateTimeFormat('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(new Date(value));
   };
 
   return (
-    <div className="flex h-screen bg-[#1C1C1E] text-[#F8F9FA] overflow-hidden">
-      <aside className="fixed inset-y-0 left-0 z-50 w-72 bg-[#1A2F5A]/40 backdrop-blur-xl border-r border-[#2D6A4F]/20 flex flex-col">
-        <div className="p-6 flex items-center gap-3 border-b border-[#2D6A4F]/10">
-          <Shield className="w-8 h-8 text-[#D4A017]" />
-          <div>
-            <h2 className="font-sora font-bold text-lg leading-tight">Gov IA</h2>
-            <p className="text-[10px] text-[#D4A017] font-bold uppercase tracking-wider">Polícia Penal GO</p>
+    <div className="flex min-h-screen bg-[#050B17] text-[#F8F9FA]">
+      <aside className="w-72 bg-gradient-to-b from-[#0F1A2E]/80 to-[#0B1221] border-r border-[#2D6A4F]/40 shadow-2xl">
+        <div className="px-6 py-8">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#1C3442] border border-[#D4A017] mb-4">
+            <Shield className="w-6 h-6 text-[#D4A017]" />
           </div>
+          <h2 className="text-lg font-semibold tracking-tight">Guardiões Gov IA</h2>
+          <p className="text-xs uppercase tracking-[0.4em] text-[#F8F9FA]/70 mt-1">
+            Assistentes Vivos
+          </p>
         </div>
-
-        <div className="p-4">
-          <GovButton onClick={() => {}} className="w-full justify-start gap-2 py-3">
-            <Plus className="w-4 h-4" /> Nova Conversa
+        <div className="px-6 pb-6">
+          <GovButton
+            type="button"
+            className="w-full rounded-2xl py-3 font-semibold"
+            onClick={startNewChat}
+          >
+            <Plus className="w-4 h-4" />
+            Nova conversa
           </GovButton>
         </div>
-
-        <div className="flex-1 overflow-y-auto px-2 space-y-1">
-          {assistants.map((ast) => (
-            <button
-              key={ast.id}
-              onClick={() => setSelectedAssistant(ast)}
-              className={cn(
-                "w-full p-4 rounded-xl border transition-all text-left",
-                selectedAssistant?.id === ast.id
-                  ? "bg-[#1B4332]/20 border-[#D4A017]"
-                  : "bg-[#1A2F5A]/10 border-[#2D6A4F]/20 hover:border-[#2D6A4F]/50"
-              )}
-            >
-              <h4 className="font-bold text-sm">{ast.nome}</h4>
-              <p className="text-[10px] text-[#F8F9FA]/50 mt-1">{ast.descricao}</p>
-            </button>
-          ))}
+        <div className="flex-1 overflow-y-auto px-4 space-y-3 pb-6">
+          {loadingAssistants ? (
+            <div className="text-xs uppercase tracking-[0.4em] text-[#F8F9FA]/50">
+              Carregando assistentes...
+            </div>
+          ) : assistants.length > 0 ? (
+            assistants.map((assistant) => (
+              <button
+                key={assistant.id}
+                onClick={() => handleAssistantSelect(assistant)}
+                className={cn(
+                  'w-full rounded-2xl border px-3 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4A017]',
+                  selectedAssistant?.id === assistant.id
+                    ? 'border-[#D4A017] bg-[#1B4332]/40 shadow-[0_20px_45px_rgba(13,17,22,0.45)]'
+                    : 'border-transparent bg-[#0A1524]/60 hover:border-[#2D6A4F]/60'
+                )}
+              >
+                <p className="text-sm font-semibold">{assistant.nome}</p>
+                <p className="text-[11px] text-[#F8F9FA]/60 mt-1">{assistant.descricao}</p>
+              </button>
+            ))
+          ) : (
+            <p className="text-xs text-[#F8F9FA]/60">Nenhum assistente ativo.</p>
+          )}
         </div>
       </aside>
-      <main className="flex-1 flex flex-col">
-        <div className="flex-1 overflow-y-auto p-4">
-          {messages.map((msg) => (
-            <div key={msg.id} className={`message ${msg.role}`}>
-              <ReactMarkdown>{msg.content}</ReactMarkdown>
+
+      <div className="flex flex-1 flex-col">
+        <div className="flex flex-1 overflow-hidden">
+          <section className="flex flex-1 flex-col bg-[#03060E]/80">
+            <div className="border-b border-[#2D6A4F]/20 px-6 py-5">
+              <div className="flex flex-col gap-1">
+                <p className="text-[10px] uppercase tracking-[0.5em] text-[#F8F9FA]/50">
+                  Assistente conectado
+                </p>
+                <h1 className="text-3xl font-bold">
+                  {selectedAssistant?.nome ?? 'Selecione um assistente'}
+                </h1>
+                <p className="text-sm text-[#F8F9FA]/60 max-w-2xl">
+                  {selectedAssistant?.descricao ??
+                    'Selecione um assistente para iniciar um atendimento inteligente.'}
+                </p>
+              </div>
+              {conversations.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {conversations.map((conversation) => (
+                    <button
+                      key={conversation.id}
+                      onClick={() => handleConversationSelect(conversation.id)}
+                      className={cn(
+                        'rounded-full border px-4 py-1.5 text-[12px] transition',
+                        conversation.id === activeConversation
+                          ? 'border-[#D4A017] bg-[#D4A017]/10 text-[#F8F9FA]'
+                          : 'border-[#2D6A4F]/40 text-[#F8F9FA]/70 hover:border-[#D4A017]'
+                      )}
+                    >
+                      {conversation.titulo || 'Nova conversa'}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          ))}
-          <div ref={messagesEndRef} />
+
+            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-4">
+              {messages.length > 0 ? (
+                messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={cn(
+                      'max-w-[85%] rounded-3xl px-5 py-3 shadow-[0_20px_45px_rgba(0,0,0,0.45)] transition',
+                      msg.role === 'user'
+                        ? 'self-end bg-[#1E4126] text-[#F8F9FA]'
+                        : 'self-start bg-[#0F1625] border border-[#2D6A4F]/30 text-[#F8F9FA]'
+                    )}
+                  >
+                    <ReactMarkdown
+                      className="text-sm leading-relaxed text-[#F8F9FA]"
+                    >
+                      {msg.content}
+                    </ReactMarkdown>
+                  </div>
+                ))
+              ) : (
+                <div className="rounded-3xl border border-dashed border-[#2D6A4F]/60 px-6 py-12 text-center text-sm text-[#F8F9FA]/60">
+                  {selectedAssistant
+                    ? 'Conte uma situação ou dúvida para que o assistente possa responder.'
+                    : 'Selecione um assistente para começar a conversa.'}
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            <form
+              onSubmit={handleSendMessage}
+              className="flex flex-wrap items-center gap-3 border-t border-[#2D6A4F]/30 bg-[#02040A]/90 px-6 py-4"
+            >
+              <input
+                type="text"
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                placeholder={
+                  selectedAssistant
+                    ? 'Digite sua mensagem...'
+                    : 'Selecione um assistente para habilitar o envio'
+                }
+                disabled={!selectedAssistant || isSending}
+                className="flex-1 min-w-[220px] rounded-2xl border border-[#2D6A4F]/50 bg-[#0B111C]/70 px-4 py-3 text-sm text-[#F8F9FA] placeholder:text-[#F8F9FA]/40 focus:border-[#D4A017] focus:outline-none"
+              />
+              <GovButton
+                type="submit"
+                className="flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold"
+                isLoading={isSending}
+                disabled={!selectedAssistant}
+              >
+                <Send className="w-4 h-4" />
+                Enviar
+              </GovButton>
+            </form>
+          </section>
+
+          <section className="hidden xl:flex w-72 flex-col border-l border-[#2D6A4F]/30 bg-[#080D18]/80">
+            <div className="px-6 py-5">
+              <p className="text-xs uppercase tracking-[0.4em] text-[#F8F9FA]/60 mb-1">
+                Histórico
+              </p>
+              <h2 className="text-lg font-semibold text-[#F8F9FA]">
+                Conversas salvas
+              </h2>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
+              {conversations.length > 0 ? (
+                conversations.map((conversation) => {
+                  const isActive = conversation.id === activeConversation;
+                  return (
+                    <button
+                      key={conversation.id}
+                      onClick={() => handleConversationSelect(conversation.id)}
+                      className={cn(
+                        'w-full rounded-2xl border px-4 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4A017]',
+                        isActive
+                          ? 'border-[#D4A017] bg-[#1B4332]/40 shadow-lg'
+                          : 'border-transparent bg-[#0B1221]/60 hover:border-[#2D6A4F]/60'
+                      )}
+                    >
+                      <p className="text-sm font-semibold text-[#F8F9FA]">
+                        {conversation.titulo || 'Nova conversa'}
+                      </p>
+                      <p className="text-[11px] text-[#F8F9FA]/60 mt-1">
+                        {formatDate(conversation.created_at)}
+                      </p>
+                    </button>
+                  );
+                })
+              ) : (
+                <p className="text-xs text-[#F8F9FA]/60">
+                  Nenhuma conversa registrada ainda.
+                </p>
+              )}
+            </div>
+          </section>
         </div>
-        <form onSubmit={handleSendMessage} className="flex p-4 border-t border-[#2D6A4F]/20">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            className="flex-1 bg-[#1A2F5A]/30 border border-[#2D6A4F]/30 rounded-lg py-2 px-4 text-[#F8F9FA] focus:outline-none focus:border-[#D4A017]"
-            placeholder="Digite sua mensagem..."
-          />
-          <GovButton type="submit" className="ml-2">
-            <Send className="w-4 h-4" />
-          </GovButton>
-        </form>
-      </main>
+      </div>
     </div>
   );
 };
