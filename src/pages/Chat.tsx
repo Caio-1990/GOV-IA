@@ -103,6 +103,10 @@ const Chat = () => {
   };
 
   const handleConversationSelect = (conversationId: string) => {
+    if (conversationId === activeConversation) {
+      void fetchMessages(conversationId);
+      return;
+    }
     setActiveConversation(conversationId);
   };
 
@@ -270,11 +274,15 @@ const Chat = () => {
                         : 'self-start bg-[#0F1625] border border-[#2D6A4F]/30 text-[#F8F9FA]'
                     )}
                   >
-                    <ReactMarkdown
-                      className="text-sm leading-relaxed text-[#F8F9FA]"
-                    >
-                      {msg.content}
-                    </ReactMarkdown>
+                    <div className="text-sm leading-relaxed text-[#F8F9FA]">
+                      <ReactMarkdown
+                        components={{
+                          p: ({ node, ...props }) => <p className="m-0" {...props} />,
+                        }}
+                      >
+                        {msg.content}
+                      </ReactMarkdown>
+                    </div>
                   </div>
                 ))
               ) : (
