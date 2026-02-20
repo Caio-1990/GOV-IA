@@ -7,6 +7,8 @@ import ReactMarkdown from 'react-markdown';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
+const N8N_WEBHOOK_URL = import.meta.env.VITE_N8N_WEBHOOK_URL;
+
 const Chat = () => {
   const { profile } = useAuth();
   const [assistants, setAssistants] = useState<Assistant[]>([]);
@@ -17,6 +19,7 @@ const Chat = () => {
   const [input, setInput] = useState('');
   const [loadingAssistants, setLoadingAssistants] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [isAssistantTyping, setIsAssistantTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -144,6 +147,7 @@ const Chat = () => {
     setActiveConversation(null);
     setMessages([]);
     setInput('');
+    setIsAssistantTyping(false);
   };
 
   const handleAssistantSelect = (assistant: Assistant) => {
@@ -195,6 +199,50 @@ const Chat = () => {
       toast.error('Erro ao salvar mensagem.');
     }
 
+    if (!N8N_WEBHOOK_URL) {
+      toast.error('Webhook n8n não configurado.');
+      setIsAssistantTyping(false);
+      setIsSending(false);
+      return;
+    }
+
+    setIsAssistantTyping(true);
+
+    const response = await fetch(
+      N8N_WEBHOOK_URL,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          conversa_id: conversaId,
+          assistente_id: selectedAssistant.id,
+          user_id: profile.id,
+          mensagem: userMessage,
+        }),
+      },
+    ).catch(() => {
+      toast.error('Erro ao contatar o assistente.');
+      setIsAssistantTyping(false);
+      setIsSending(false);
+      return null;
+    });
+
+    if (!response) {
+      return;
+    }
+
+    if (!response.ok) {
+      toast.error('Erro ao enviar mensagem para o assistente.');
+      setIsAssistantTyping(false);
+      setIsSending(false);
+      return;
+    }
+
+    await fetchMessages(conversaId);
+    await fetchConversations();
+    setIsAssistantTyping(false);
     setIsSending(false);
   };
 
@@ -320,6 +368,26 @@ const Chat = () => {
                   {selectedAssistant
                     ? 'Conte uma situação ou dúvida para que o assistente possa responder.'
                     : 'Selecione um assistente para começar a conversa.'}
+                </div>
+              )}
+
+              {isAssistantTyping && (
+                <div className="flex max-w-[70%] items-center gap-3 self-start rounded-3xl border border-[#2D6A4F]/40 bg-[#1B4332]/40 px-5 py-3 text-xs uppercase tracking-[0.4em] text-[#D4A017]/80">
+                  <div className="flex items-center gap-1">
+                    <span
+                      className="h-2 w-2 rounded-full bg-[#D4A017] animate-bounce"
+                      style={{ animationDelay: '0ms' }}
+                    />
+                    <span
+                      className="h-2 w-2 rounded-full bg-[#D4A017] animate-bounce"
+                      style={{ animationDelay: '150ms' }}
+                    />
+                    <span
+                      className="h-2 w-2 rounded-full bg-[#D4A017] animate-bounce"
+                      style={{ animationDelay: '300ms' }}
+                    />
+                  </div>
+                  <span>digitando...</span>
                 </div>
               )}
               <div ref={messagesEndRef} />
