@@ -3,6 +3,7 @@ import { supabase, type Assistant, type Conversation, type Message } from '@/lib
 import { useAuth } from '@/hooks/useAuth';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { GovButton } from '@/components/ui/GovButton';
+import { DocumentManager, type UploadedDocument } from '@/components/DocumentManager';
 import ChatHistoryList from '@/components/ChatHistoryList';
 import { Shield, Plus, Send, User, LogOut } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -24,7 +25,12 @@ const Chat = () => {
   const [isSending, setIsSending] = useState(false);
   const [isAssistantTyping, setIsAssistantTyping] = useState(false);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
+  const [assistantDocuments, setAssistantDocuments] = useState<Record<string, UploadedDocument[]>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const currentDocuments = selectedAssistant
+    ? assistantDocuments[selectedAssistant.id] ?? []
+    : [];
 
   useEffect(() => {
     if (profile) {
@@ -75,6 +81,70 @@ const Chat = () => {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  const handleUploadFiles = (files: UploadedDocument[]) => {
+    if (!selectedAssistant) {
+      toast.error('Selecione um assistente antes de enviar arquivos.');
+      return;
+    }
+
+    setAssistantDocuments((prev) => {
+      const current = prev[selectedAssistant.id] ?? [];
+      return {
+        ...prev,
+        [selectedAssistant.id]: [...current, ...files],
+      };
+    });
+
+    toast.success('Arquivos enviados para o assistente.');
+  };
+
+  const handleRemoveFile = (fileId: string) => {
+    if (!selectedAssistant) {
+      return;
+    }
+
+    setAssistantDocuments((prev) => {
+      const current = prev[selectedAssistant.id] ?? [];
+      const updated = current.filter((file) => file.id !== fileId);
+      return {
+        ...prev,
+        [selectedAssistant.id]: updated,
+      };
+    });
+
+    toast.success('Arquivo removido.');
+  };
+
+  const handleDownloadDocument = () => {
+    if (!selectedAssistant) {
+      toast.error('Selecione um assistente antes de baixar documentos.');
+      return;
+    }
+
+    if (currentDocuments.length === 0) {
+      toast.error('Nenhum arquivo disponível para download.');
+      return;
+    }
+
+    const payload = {
+      assistant: selectedAssistant.nome,
+      generatedAt: new Date().toISOString(),
+      documents: currentDocuments,
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const safeName = selectedAssistant.nome
+      .replace(/[^a-zA-Z0-9-_]/g, '-')
+      .toLowerCase() || 'documentos';
+    link.href = url;
+    link.download = `${safeName}-documentos.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('Pacote de documentos pronto para download.');
+  };
 
   const fetchAssistants = async () => {
     setLoadingAssistants(true);
@@ -434,6 +504,18 @@ const Chat = () => {
                 </div>
               )}
               <div ref={messagesEndRef} />
+            </div>
+
+            <div className="px-6 pb-6">
+              <DocumentManager
+                assistantName={selectedAssistant?.nome ?? null}
+                userName={profile?.nome ?? null}
+                uploadedFiles={currentDocuments}
+                onUploadFiles={handleUploadFiles}
+                onRemoveFile={handleRemoveFile}
+                onDownloadDocument={handleDownloadDocument}
+                disabledDownload={currentDocuments.length === 0}
+              />
             </div>
 
             <form
