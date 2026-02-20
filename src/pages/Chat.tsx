@@ -362,8 +362,7 @@ const Chat = () => {
                       'max-w-[85%] rounded-3xl px-5 py-3 shadow-[0_20px_45px_rgba(0,0,0,0.45)] transition',
                       msg.role === 'user'
                         ? 'self-end bg-[#1E4126] text-[#F8F9FA]'
-                        :```tsx
-'self-start bg-[#0F1625] border border-[#2D6A4F]/30 text-[#F8F9FA]',
+                        : 'self-start bg-[#0F1625] border border-[#2D6A4F]/30 text-[#F8F9FA]',
                     )}
                   >
                     <div className="text-sm leading-relaxed text-[#F8F9FA]">
