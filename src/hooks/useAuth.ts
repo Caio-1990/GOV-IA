@@ -11,7 +11,6 @@ export function useAuth() {
   const fetchProfile = async (userId: string) => {
     try {
       const { data, error } = await supabase
-        .schema('gov_ai')
         .from('perfis')
         .select('*')
         .eq('id', userId)

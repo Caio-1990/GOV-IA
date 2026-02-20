@@ -24,7 +24,6 @@ const Login = () => {
       if (error) throw error;
 
       const { data: profile, error: profileError } = await supabase
-        .schema('gov_ai')
         .from('perfis')
         .select('*')
         .eq('id', data.user.id)

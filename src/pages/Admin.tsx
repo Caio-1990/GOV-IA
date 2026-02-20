@@ -41,10 +41,10 @@ const Admin = () => {
     setLoading(true);
     try {
       const [usersRes, assistantsRes, convsRes, msgsRes] = await Promise.all([
-        supabase.schema('gov_ai').from('perfis').select('*').order('created_at', { ascending: false }),
-        supabase.schema('gov_ai').from('assistentes').select('*'),
-        supabase.schema('gov_ai').from('conversas').select('id', { count: 'exact' }),
-        supabase.schema('gov_ai').from('mensagens').select('id', { count: 'exact' })
+        supabase.from('perfis').select('*').order('created_at', { ascending: false }),
+        supabase.from('assistentes').select('*'),
+        supabase.from('conversas').select('id', { count: 'exact' }),
+        supabase.from('mensagens').select('id', { count: 'exact' })
       ]);
 
       if (usersRes.data) setUsers(usersRes.data as Profile[]);
@@ -66,7 +66,6 @@ const Admin = () => {
 
   const toggleUserStatus = async (userId: string, currentStatus: boolean) => {
     const { error } = await supabase
-      .schema('gov_ai')
       .from('perfis')
       .update({ ativo: !currentStatus })
       .eq('id', userId);
