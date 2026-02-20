@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase, type Assistant, type Conversation, type Message } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { GovButton } from '@/components/ui/GovButton';
+import ChatHistoryList from '@/components/ChatHistoryList';
 import { Shield, Plus, Send, User, LogOut } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { toast } from 'sonner';
@@ -11,6 +13,7 @@ const N8N_WEBHOOK_URL = import.meta.env.VITE_N8N_WEBHOOK_URL;
 
 const Chat = () => {
   const { profile } = useAuth();
+  const isMobile = useIsMobile();
   const [assistants, setAssistants] = useState<Assistant[]>([]);
   const [selectedAssistant, setSelectedAssistant] = useState<Assistant | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -20,6 +23,7 @@ const Chat = () => {
   const [loadingAssistants, setLoadingAssistants] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [isAssistantTyping, setIsAssistantTyping] = useState(false);
+  const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -135,19 +139,26 @@ const Chat = () => {
     }
   };
 
-  const handleConversationSelect = (conversationId: string) => {
-    if (conversationId === activeConversation) {
-      void fetchMessages(conversationId);
-      return;
-    }
-    setActiveConversation(conversationId);
-  };
-
   const startNewChat = () => {
     setActiveConversation(null);
     setMessages([]);
     setInput('');
     setIsAssistantTyping(false);
+    if (isMobile) {
+      setMobileHistoryOpen(false);
+    }
+  };
+
+  const handleConversationSelect = (conversationId: string) => {
+    if (isMobile) {
+      setMobileHistoryOpen(false);
+    }
+
+    if (conversationId === activeConversation) {
+      void fetchMessages(conversationId);
+      return;
+    }
+    setActiveConversation(conversationId);
   };
 
   const handleAssistantSelect = (assistant: Assistant) => {
@@ -261,8 +272,8 @@ const Chat = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#050B17] text-[#F8F9FA]">
-      <aside className="w-72 bg-gradient-to-b from-[#0F1A2E]/80 to-[#0B1221] border-r border-[#2D6A4F]/40 shadow-2xl">
+    <div className="flex min-h-screen flex-col xl:flex-row bg-[#050B17] text-[#F8F9FA]">
+      <aside className="w-full xl:w-72 shrink-0 bg-gradient-to-b from-[#0F1A2E]/80 to-[#0B1221] border-r border-[#2D6A4F]/40 shadow-2xl">
         <div className="px-6 py-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#1C3442] border border-[#D4A017] mb-4">
             <Shield className="w-6 h-6 text-[#D4A017]" />
@@ -307,6 +318,64 @@ const Chat = () => {
       </aside>
 
       <div className="flex flex-1 flex-col">
+        {isMobile && (
+          <div className="border-b border-[#2D6A4F]/30 bg-[#02040A]/90 px-4 py-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2D6A4F]/50 bg-[#0F1625]/60">
+                  <User className="h-6 w-6 text-[#D4A017]" />
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.5em] text-[#F8F9FA]/50">
+                    Usuário
+                  </p>
+                  <p className="text-base font-semibold text-[#F8F9FA]">
+                    {profile?.nome ?? 'Usuário'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex items-center gap-2 rounded-2xl border border-[#2D6A4F]/40 bg-[#1B4332]/30 px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A017] transition hover:border-[#D4A017] hover:bg-[#1B4332]/60"
+              >
+                <LogOut className="h-4 w-4" />
+                Sair
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isMobile && (
+          <div className="border-b border-[#2D6A4F]/20 bg-[#02040A]/90 px-4 py-3 flex items-center justify-between">
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.5em] text-[#F8F9FA]/50">Histórico</p>
+              <p className="text-[11px] text-[#F8F9FA]/60">
+                Toque para navegar pelas conversas salvas.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileHistoryOpen((prev) => !prev)}
+              className="text-xs font-semibold uppercase tracking-[0.3em] text-[#D4A017]"
+            >
+              {mobileHistoryOpen ? 'Ocultar' : 'Ver'}
+            </button>
+          </div>
+        )}
+
+        {isMobile && mobileHistoryOpen && (
+          <div className="border-b border-[#2D6A4F]/20 bg-[#02040A]/90 px-4 pb-4">
+            <ChatHistoryList
+              conversations={conversations}
+              activeConversation={activeConversation}
+              formatDate={formatDate}
+              onSelectConversation={handleConversationSelect}
+              emptyLabel="Nenhuma conversa registrada ainda."
+            />
+          </div>
+        )}
+
         <div className="flex flex-1 overflow-hidden">
           <section className="flex flex-1 flex-col bg-[#03060E]/80">
             <div className="border-b border-[#2D6A4F]/20 px-6 py-5">
@@ -457,29 +526,30 @@ const Chat = () => {
             </div>
             <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-3">
               {conversations.length > 0 ? (
-
-                conversations.map((conversation) => {
-                  const isActive = conversation.id === activeConversation;
-                  return (
-                    <button
-                      key={conversation.id}
-                      onClick={() => handleConversationSelect(conversation.id)}
-                      className={cn(
-                        'w-full rounded-2xl border px-4 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4A017]',
-                        isActive
-                          ? 'border-[#D4A017] bg-[#1B4332]/40 shadow-lg'
-                          : 'border-transparent bg-[#0B1221]/60 hover:border-[#2D6A4F]/60',
-                      )}
-                    >
-                      <p className="text-sm font-semibold text-[#F8F9FA]">
-                        {conversation.titulo || 'Nova conversa'}
-                      </p>
-                      <p className="text-[11px] text-[#F8F9FA]/60 mt-1">
-                        {formatDate(conversation.created_at)}
-                      </p>
-                    </button>
-                  );
-                })
+                <>
+                  {conversations.map((conversation) => {
+                    const isActive = conversation.id === activeConversation;
+                    return (
+                      <button
+                        key={conversation.id}
+                        onClick={() => handleConversationSelect(conversation.id)}
+                        className={cn(
+                          'w-full rounded-2xl border px-4 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4A017]',
+                          isActive
+                            ? 'border-[#D4A017] bg-[#1B4332]/40 shadow-lg'
+                            : 'border-transparent bg-[#0B1221]/60 hover:border-[#2D6A4F]/60',
+                        )}
+                      >
+                        <p className="text-sm font-semibold text-[#F8F9FA]">
+                          {conversation.titulo || 'Nova conversa'}
+                        </p>
+                        <p className="text-[11px] text-[#F8F9FA]/60 mt-1">
+                          {formatDate(conversation.created_at)}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </>
               ) : (
                 <p className="text-xs text-[#F8F9FA]/60">Nenhuma conversa registrada ainda.</p>
               )}
