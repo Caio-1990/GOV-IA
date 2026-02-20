@@ -3,7 +3,7 @@ import { supabase, type Assistant, type Conversation, type Message } from '@/lib
 import { useAuth } from '@/hooks/useAuth';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { GovButton } from '@/components/ui/GovButton';
-import { DocumentManager, type UploadedDocument } from '@/components/DocumentManager';
+import DocumentManager, { type UploadedDocument } from '@/components/DocumentManager';
 import ChatHistoryList from '@/components/ChatHistoryList';
 import { Shield, Plus, Send, User, LogOut } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -572,7 +572,7 @@ const Chat = () => {
 
           <section className="hidden xl:flex w-72 flex-col border-l border-[#2D6A4F]/30 bg-[#080D18]/80">
             <div className="px-6 pt-6 pb-4 border-b border-[#2D6A4F]/30 space-y-4">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap=3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2D6A4F]/50 bg-[#0F1625]/60">
                   <User className="h-6 w-6 text-[#D4A017]" />
                 </div>
