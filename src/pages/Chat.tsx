@@ -267,7 +267,10 @@ const Chat = () => {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#1C3442] border border-[#D4A017] mb-4">
             <Shield className="w-6 h-6 text-[#D4A017]" />
           </div>
-          <h2 className="text-lg font-semibold tracking-tight">Gov IA</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Guardiões Gov IA</h2>
+          <p className="text-xs uppercase tracking-[0.4em] text-[#F8F9FA]/70 mt-1">
+            Assistentes Vivos
+          </p>
           <p className="text-sm mt-2">Usuário: {profile?.nome}</p>
           <GovButton
             type="button"
