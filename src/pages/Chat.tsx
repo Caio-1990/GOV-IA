@@ -154,7 +154,7 @@ const Chat = () => {
       id: crypto.randomUUID(),
       conversa_id: conversaId,
       role: 'user',
-      content: userMessage,
+      conteudo: userMessage,
       created_at: new Date().toISOString()
     };
 
@@ -280,7 +280,7 @@ const Chat = () => {
                           p: ({ node, ...props }) => <p className="m-0" {...props} />,
                         }}
                       >
-                        {msg.content}
+                        {msg.conteudo}
                       </ReactMarkdown>
                     </div>
                   </div>

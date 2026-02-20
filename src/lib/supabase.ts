@@ -43,6 +43,6 @@ export type Message = {
   id: string;
   conversa_id: string;
   role: 'user' | 'assistant';
-  content: string;
+  conteudo: string;
   created_at: string;
 };
