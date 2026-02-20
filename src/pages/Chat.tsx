@@ -36,6 +36,36 @@ const Chat = () => {
   }, [activeConversation]);
 
   useEffect(() => {
+    if (!activeConversation) return;
+
+    const channel = supabase
+      .channel(`mensagens-${activeConversation}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'gov_ai',
+          table: 'mensagens',
+          filter: `conversa_id=eq.${activeConversation}`,
+        },
+        (payload) => {
+          const inserted = payload.new as Message;
+          setMessages((prev) => {
+            if (prev.some((message) => message.id === inserted.id)) {
+              return prev;
+            }
+            return [...prev, inserted];
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [activeConversation]);
+
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
@@ -137,7 +167,7 @@ const Chat = () => {
         id: conversaId,
         user_id: profile.id,
         assistente_id: selectedAssistant.id,
-        titulo: `${selectedAssistant.nome}: ${userMessage.substring(0, 40)}`
+        titulo: `${selectedAssistant.nome}: ${userMessage.substring(0, 40)}`,
       });
 
       if (convError) {
@@ -155,7 +185,7 @@ const Chat = () => {
       conversa_id: conversaId,
       role: 'user',
       conteudo: userMessage,
-      created_at: new Date().toISOString()
+      created_at: new Date().toISOString(),
     };
 
     setMessages((prev) => [...prev, newUserMessage]);
@@ -173,7 +203,7 @@ const Chat = () => {
       day: '2-digit',
       month: '2-digit',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
     }).format(new Date(value));
   };
 
@@ -213,7 +243,7 @@ const Chat = () => {
                   'w-full rounded-2xl border px-3 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4A017]',
                   selectedAssistant?.id === assistant.id
                     ? 'border-[#D4A017] bg-[#1B4332]/40 shadow-[0_20px_45px_rgba(13,17,22,0.45)]'
-                    : 'border-transparent bg-[#0A1524]/60 hover:border-[#2D6A4F]/60'
+                    : 'border-transparent bg-[#0A1524]/60 hover:border-[#2D6A4F]/60',
                 )}
               >
                 <p className="text-sm font-semibold">{assistant.nome}</p>
@@ -252,7 +282,7 @@ const Chat = () => {
                         'rounded-full border px-4 py-1.5 text-[12px] transition',
                         conversation.id === activeConversation
                           ? 'border-[#D4A017] bg-[#D4A017]/10 text-[#F8F9FA]'
-                          : 'border-[#2D6A4F]/40 text-[#F8F9FA]/70 hover:border-[#D4A017]'
+                          : 'border-[#2D6A4F]/40 text-[#F8F9FA]/70 hover:border-[#D4A017]',
                       )}
                     >
                       {conversation.titulo || 'Nova conversa'}
@@ -271,7 +301,7 @@ const Chat = () => {
                       'max-w-[85%] rounded-3xl px-5 py-3 shadow-[0_20px_45px_rgba(0,0,0,0.45)] transition',
                       msg.role === 'user'
                         ? 'self-end bg-[#1E4126] text-[#F8F9FA]'
-                        : 'self-start bg-[#0F1625] border border-[#2D6A4F]/30 text-[#F8F9FA]'
+                        : 'self-start bg-[#0F1625] border border-[#2D6A4F]/30 text-[#F8F9FA]',
                     )}
                   >
                     <div className="text-sm leading-relaxed text-[#F8F9FA]">
@@ -344,7 +374,7 @@ const Chat = () => {
                         'w-full rounded-2xl border px-4 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4A017]',
                         isActive
                           ? 'border-[#D4A017] bg-[#1B4332]/40 shadow-lg'
-                          : 'border-transparent bg-[#0B1221]/60 hover:border-[#2D6A4F]/60'
+                          : 'border-transparent bg-[#0B1221]/60 hover:border-[#2D6A4F]/60',
                       )}
                     >
                       <p className="text-sm font-semibold text-[#F8F9FA]">
@@ -357,9 +387,7 @@ const Chat = () => {
                   );
                 })
               ) : (
-                <p className="text-xs text-[#F8F9FA]/60">
-                  Nenhuma conversa registrada ainda.
-                </p>
+                <p className="text-xs text-[#F8F9FA]/60">Nenhuma conversa registrada ainda.</p>
               )}
             </div>
           </section>
