@@ -436,30 +436,6 @@ const Chat = () => {
               <div ref={messagesEndRef} />
             </div>
 
-            {isMobile && (
-              <div className="border-t border-[#2D6A4F]/30 bg-[#02040A]/90 px-4 py-4 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2D6A4F]/50 bg-[#0F1625]/60">
-                    <User className="h-6 w-6 text-[#D4A017]" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-[0.5em] text-[#F8F9FA]/50">
-                      {profile?.nome ?? 'Usuário'}
-                    </p>
-                    <p className="text-xs text-[#F8F9FA]/60">Conectado</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="flex items-center gap-2 rounded-2xl border border-[#2D6A4F]/40 bg-[#1B4332]/30 px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A017] transition hover:border-[#D4A017] hover:bg-[#1B4332]/60"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sair
-                </button>
-              </div>
-            )}
-
             <form
               onSubmit={handleSendMessage}
               className="flex flex-wrap items-center gap-3 border-t border-[#2D6A4F]/30 bg-[#02040A]/90 px-6 py-4"
@@ -486,6 +462,30 @@ const Chat = () => {
                 Enviar
               </GovButton>
             </form>
+
+            {isMobile && (
+              <div className="border-t border-[#2D6A4F]/30 bg-[#02040A]/90 px-4 py-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2D6A4F]/50 bg-[#0F1625]/60">
+                    <User className="h-6 w-6 text-[#D4A017]" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-[0.5em] text-[#F8F9FA]/50">
+                      {profile?.nome ?? 'Usuário'}
+                    </p>
+                    <p className="text-xs text-[#F8F9FA]/60">Conectado</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex items-center gap-2 rounded-2xl border border-[#2D6A4F]/40 bg-[#1B4332]/30 px-3 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#D4A017] transition hover:border-[#D4A017] hover:bg-[#1B4332]/60"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sair
+                </button>
+              </div>
+            )}
           </section>
 
           <section className="hidden xl:flex w-72 flex-col border-l border-[#2D6A4F]/30 bg-[#080D18]/80">
