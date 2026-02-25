@@ -5,12 +5,7 @@ import Sidebar from '@/components/Sidebar';
 import { GovCard } from '@/components/ui/GovCard';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
-import { 
-  MessageSquare, 
-  Activity,
-  Zap,
-  Cpu
-} from 'lucide-react';
+import { MessageSquare, Activity, Zap, Cpu } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -19,31 +14,44 @@ const Dashboard = () => {
   const [stats, setStats] = useState({
     totalConversas: 0,
     totalMensagens: 0,
-    totalTokens: 0
+    totalTokens: 0,
   });
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Só busca quando profile estiver carregado E tiver id
     if (profile?.id) {
-      fetchDashboardData();
+      fetchDashboardData(profile.id);
     }
   }, [profile?.id]);
 
-  const fetchDashboardData = async () => {
-    if (!profile?.id) return;
+  const fetchDashboardData = async (userId: string) => {
     setLoading(true);
 
     try {
-      // 1. Estatísticas via view
-      const { data: consumoData } = await supabase
+      const { data: consumoData } = await (supabase as any)
         .schema('gov_ai')
         .from('vw_consumo_usuarios')
         .select('*')
-        .eq('id', profile.id)
+        .eq('id', userId)
         .single();
+
+      const { data: conversas } = await (supabase as any)
+        .schema('gov_ai')
+        .from('conversas')
+        .select('*, assistentes(nome)')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(5);
+
+      const { data: logs } = await (supabase as any)
+        .schema('gov_ai')
+        .from('logs_auditoria')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(10);
 
       if (consumoData) {
         setStats({
@@ -51,30 +59,12 @@ const Dashboard = () => {
           totalMensagens: Number(consumoData.total_mensagens || 0),
           totalTokens: Number(consumoData.total_tokens || 0),
         });
+      } else {
+        setStats((prev) => ({ ...prev, totalTokens: prev.totalTokens }));
       }
 
-      // 2. Conversas recentes — usando criado_em
-      const { data: conversas } = await supabase
-        .schema('gov_ai')
-        .from('conversas')
-        .select('*, assistentes(nome)')
-        .eq('user_id', profile.id)
-        .order('criado_em', { ascending: false })
-        .limit(5);
-
       setRecentActivity(conversas || []);
-
-      // 3. Logs de auditoria — usando criado_em
-      const { data: logs } = await supabase
-        .schema('gov_ai')
-        .from('logs_auditoria')
-        .select('*')
-        .eq('user_id', profile.id)
-        .order('criado_em', { ascending: false })
-        .limit(10);
-
       setAuditLogs(logs || []);
-
     } catch (error) {
       console.error('Erro ao carregar dashboard:', error);
     } finally {
@@ -82,7 +72,8 @@ const Dashboard = () => {
     }
   };
 
-  const formatData = (value: string) => {
+  const formatDateTime = (value?: string) => {
+    if (!value) return '-';
     try {
       return format(new Date(value), "dd 'de' MMMM 'às' HH:mm", { locale: ptBR });
     } catch {
@@ -90,11 +81,12 @@ const Dashboard = () => {
     }
   };
 
-  const formatHora = (value: string) => {
+  const formatLogTime = (value?: string) => {
+    if (!value) return '--:--:--';
     try {
       return format(new Date(value), 'HH:mm:ss');
     } catch {
-      return '-';
+      return '--:--:--';
     }
   };
 
@@ -104,16 +96,13 @@ const Dashboard = () => {
       <main className="flex-1 p-8 overflow-y-auto">
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-[#F8F9FA] font-sora">Dashboard Institucional</h1>
-          <p className="text-[#F8F9FA]/60">
-            Bem-vindo, {profile?.nome}. Aqui está o resumo da sua atividade.
-          </p>
+          <p className="text-[#F8F9FA]/60">Bem-vindo, {profile?.nome}. Aqui está o resumo da sua atividade.</p>
         </header>
 
         {loading ? (
           <div className="text-[#F8F9FA]/40 text-sm">Carregando dados...</div>
         ) : (
           <>
-            {/* Cards de estatísticas */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
               <GovCard title="Total de Conversas" icon={<MessageSquare className="w-5 h-5" />}>
                 <span className="text-4xl font-bold text-[#F8F9FA]">{stats.totalConversas}</span>
@@ -125,11 +114,10 @@ const Dashboard = () => {
               </GovCard>
               <GovCard title="Tokens Processados" icon={<Zap className="w-5 h-5" />}>
                 <span className="text-4xl font-bold text-[#F8F9FA]">{stats.totalTokens.toLocaleString()}</span>
-                <p className="text-xs text-[#F8F9FA]/40 mt-2">Volume de processamento</p>
+                <p className="text-xs text-[#F8F9FA]/40 mt-2">Volume total</p>
               </GovCard>
             </div>
 
-            {/* Conversas recentes + Logs */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               <GovCard title="Conversas Recentes">
                 <div className="space-y-4">
@@ -139,39 +127,35 @@ const Dashboard = () => {
                         key={conv.id}
                         className="flex items-center gap-4 p-3 rounded-xl bg-[#1A2F5A]/10 border border-[#2D6A4F]/10"
                       >
-                        <div className="w-10 h-10 rounded-lg bg-[#1B4332] flex items-center justify-center flex-shrink-0">
+                        <div className="w-10 h-10 rounded-lg bg-[#1B4332] flex items-center justify-center">
                           <MessageSquare className="w-5 h-5 text-[#D4A017]" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-[#F8F9FA] truncate">
-                            {conv.titulo || 'Nova Conversa'}
-                          </p>
+                          <p className="text-sm font-bold text-[#F8F9FA] truncate">{conv.titulo || 'Nova Conversa'}</p>
                           <p className="text-xs text-[#F8F9FA]/40">
-                            {formatData(conv.criado_em)} • {conv.assistentes?.nome}
+                            {formatDateTime(conv.created_at)} • {conv.assistentes?.nome}
                           </p>
                         </div>
                       </div>
                     ))
                   ) : (
-                    <p className="text-sm text-[#F8F9FA]/40 text-center py-4">
-                      Nenhuma atividade registrada.
-                    </p>
+                    <p className="text-sm text-[#F8F9FA]/40 text-center py-4">Nenhuma atividade registrada.</p>
                   )}
                 </div>
               </GovCard>
 
               <GovCard title="Logs de Auditoria">
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {auditLogs.length > 0 ? (
                     auditLogs.map((log) => (
                       <div
                         key={log.id}
-                        className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10"
+                        className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10 last:border-none"
                       >
-                        <div className="flex flex-col gap-1">
+                        <div className="flex-1 flex flex-col gap-1">
                           <div className="flex items-center gap-2">
                             <span className="text-xs text-[#F8F9FA] font-bold uppercase tracking-wider">
-                              {log.acao?.replace(/_/g, ' ')}
+                              {(log.acao ?? '').replace(/_/g, ' ')}
                             </span>
                             {log.modelo && (
                               <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#D4A017]/10 text-[#D4A017] text-[9px] font-bold">
@@ -180,19 +164,16 @@ const Dashboard = () => {
                               </span>
                             )}
                           </div>
-                          <span className="text-[10px] text-[#F8F9FA]/40">
-                            {log.tokens_utilizados ? `${log.tokens_utilizados} tokens` : 'sem tokens'}
-                          </span>
+                          <p className="text-[10px] text-[#F8F9FA]/40 truncate max-w-[280px]">
+                            {log.tokens_utilizados ? `${log.tokens_utilizados} tokens • ` : ''}
+                            {log.detalhes ? log.detalhes : 'Detalhes indisponíveis'}
+                          </p>
                         </div>
-                        <span className="text-[10px] font-mono text-[#D4A017] whitespace-nowrap">
-                          {formatHora(log.criado_em)}
-                        </span>
+                        <span className="text-[10px] font-mono text-[#D4A017] whitespace-nowrap">{formatLogTime(log.created_at)}</span>
                       </div>
                     ))
                   ) : (
-                    <p className="text-sm text-[#F8F9FA]/40 text-center py-4">
-                      Nenhum log disponível.
-                    </p>
+                    <p className="text-sm text-[#F8F9FA]/40 text-center py-4">Nenhum log disponível.</p>
                   )}
                 </div>
               </GovCard>
