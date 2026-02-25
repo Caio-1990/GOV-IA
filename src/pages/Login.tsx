@@ -23,6 +23,13 @@ const Login = () => {
 
       if (error) throw error;
 
+      // Registro de log de auditoria
+      await (supabase as any).schema('gov_ai').from('logs_auditoria').insert({
+        user_id: data.user.id,
+        acao: 'login',
+        user_agent: navigator.userAgent,
+      });
+
       const { data: profile, error: profileError } = await supabase
         .from('perfis')
         .select('*')

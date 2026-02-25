@@ -61,6 +61,13 @@ export function useAuth() {
   }, []);
 
   const signOut = async () => {
+    // Registro de log de auditoria
+    await (supabase as any).schema('gov_ai').from('logs_auditoria').insert({
+      user_id: profile?.id,
+      acao: 'logout',
+      user_agent: navigator.userAgent,
+    });
+
     await supabase.auth.signOut();
     navigate('/login');
   };

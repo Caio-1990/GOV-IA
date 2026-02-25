@@ -90,12 +90,24 @@ const Chat = () => {
         assistente_id: assistant.id,
         titulo: userMsg.substring(0, 40)
       }).select().single();
+      
       if (error) {
         toast.error('Erro ao criar conversa.');
         setIsSending(false);
         return;
       }
+      
       convId = data.id;
+
+      // Registro de log de auditoria
+      await (supabase as any).schema('gov_ai').from('logs_auditoria').insert({
+        user_id: profile?.id,
+        acao: 'conversa_iniciada',
+        assistente_id: assistant.id,
+        detalhes: { conversa_id: convId },
+        user_agent: navigator.userAgent,
+      });
+
       setActiveConversation(convId);
       fetchConversations();
     }
