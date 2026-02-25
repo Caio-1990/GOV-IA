@@ -69,13 +69,14 @@ const Dashboard = () => {
     }
   }, [profile?.id]);
 
-  const fetchAuditLogs = async (userId: string) => {
-    // Try gov_ai first, then public as a fallback. Don't throw — return whatever we can.
-    const schemas = ['gov_ai', 'public'];
-    for (const schema of schemas) {
+  const tryFetchLogsVariants = async (userId: string) => {
+    // Try without schema, then gov_ai, then public
+    const variants: Array<string | null> = [null, 'gov_ai', 'public'];
+
+    for (const schema of variants) {
       try {
-        const { data, error } = await (supabase as any)
-          .schema(schema)
+        const client = schema ? (supabase as any).schema(schema) : supabase;
+        const { data, error } = await client
           .from('logs_auditoria')
           .select('*')
           .eq('user_id', userId)
@@ -83,76 +84,108 @@ const Dashboard = () => {
           .limit(10);
 
         if (error) {
-          console.warn(`logs_auditoria query failed on schema ${schema}:`, error);
+          // try next variant
+          console.warn(`logs_auditoria query failed on ${schema ?? 'default'}:`, error);
           continue;
         }
 
-        if (data && data.length > 0) {
-          return data;
-        }
+        // If we get here, return whatever data (could be empty array)
+        return data ?? [];
       } catch (err) {
-        console.warn(`Exception querying logs_auditoria on schema ${schema}:`, err);
+        console.warn(`Exception querying logs_auditoria on ${schema ?? 'default'}:`, err);
         continue;
       }
     }
 
-    // Nothing found
     return [];
   };
 
   const fetchDashboardData = async (userId: string) => {
     setLoading(true);
 
-    // Attempt consumo view (optional) — failure shouldn't block the page
-    try {
-      const { data: consumoData, error: consumoError } = await (supabase as any)
-        .schema('gov_ai')
-        .from('vw_consumo_usuarios')
-        .select('*')
-        .eq('id', userId)
-        .single();
-
-      if (consumoError) {
-        console.warn('vw_consumo_usuarios not accessible or returned an error:', consumoError);
-      } else if (consumoData) {
-        setStats({
-          totalConversas: Number(consumoData.total_conversas || 0),
-          totalMensagens: Number(consumoData.total_mensagens || 0),
-          totalTokens: Number(consumoData.total_tokens || 0),
-        });
-      }
-    } catch (err) {
-      console.warn('Erro ao buscar vw_consumo_usuarios:', err);
-    }
-
-    // Attempt to fetch recent conversations
+    // 1) Fetch recent conversations (used also to compute tokens)
+    let conversationIds: string[] = [];
     try {
       const { data: conversas, error: conversasError } = await (supabase as any)
         .schema('gov_ai')
         .from('conversas')
-        .select('*, assistentes(nome)')
+        .select('id, titulo, created_at, assistente_id, assistentes ( nome )')
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
         .limit(5);
 
       if (conversasError) {
         console.warn('Erro ao buscar conversas:', conversasError);
-        toast.error('Não foi possível carregar conversas recentes.');
         setRecentActivity([]);
       } else {
         setRecentActivity(conversas || []);
+        conversationIds = (conversas || []).map((c: any) => c.id).filter(Boolean);
+        // update totalConversas from conversas length if vw not available
+        setStats((prev) => ({ ...prev, totalConversas: Math.max(prev.totalConversas, (conversas || []).length) }));
       }
     } catch (err) {
       console.error('Exception fetching conversas:', err);
       setRecentActivity([]);
     }
 
-    // Attempt to fetch audit logs using fallback
+    // 2) Compute tokens by summing mensagens.tokens_total for these conversa_ids
     try {
-      const logs = await fetchAuditLogs(userId);
+      if (conversationIds.length > 0) {
+        // PostgREST supports aggregate functions like sum(...)
+        const { data: sumData, error: sumError } = await (supabase as any)
+          .schema('gov_ai')
+          .from('mensagens')
+          .select('sum(tokens_total)')
+          .in('conversa_id', conversationIds)
+          .single();
+
+        if (sumError) {
+          console.warn('Erro ao agregar tokens em mensagens:', sumError);
+        } else if (sumData) {
+          // The returned object has a single key with the aggregate result
+          const firstVal = sumData[Object.keys(sumData)[0]];
+          const parsed = Number(firstVal ?? 0);
+          setStats((prev) => ({ ...prev, totalTokens: Number.isFinite(parsed) ? parsed : 0 }));
+        } else {
+          setStats((prev) => ({ ...prev, totalTokens: 0 }));
+        }
+      } else {
+        // No conversations yet — tokens = 0
+        setStats((prev) => ({ ...prev, totalTokens: 0 }));
+      }
+    } catch (err) {
+      console.warn('Exception computing tokens:', err);
+      setStats((prev) => ({ ...prev, totalTokens: 0 }));
+    }
+
+    // 3) Attempt to populate messages count (simple best-effort)
+    try {
+      // Count mensagens for these conversations
+      if (conversationIds.length > 0) {
+        const { data: msgCountData, error: msgCountError } = await (supabase as any)
+          .schema('gov_ai')
+          .from('mensagens')
+          .select('id', { count: 'exact', head: false })
+          .in('conversa_id', conversationIds);
+
+        if (!msgCountError && Array.isArray(msgCountData)) {
+          // Supabase returns array of rows; we have limited to these conversa_ids, so sum lengths
+          setStats((prev) => ({ ...prev, totalMensagens: msgCountData.length }));
+        } else if (msgCountError) {
+          console.warn('Erro ao contar mensagens:', msgCountError);
+        }
+      } else {
+        setStats((prev) => ({ ...prev, totalMensagens: 0 }));
+      }
+    } catch (err) {
+      console.warn('Exception counting messages:', err);
+      setStats((prev) => ({ ...prev, totalMensagens: 0 }));
+    }
+
+    // 4) Fetch audit logs by trying multiple variants (default/gov_ai/public)
+    try {
+      const logs = await tryFetchLogsVariants(userId);
       if (!logs || logs.length === 0) {
-        // no logs found — inform but don't block
-        // don't spam the user with toasts; only show one lightweight hint
         console.info('Nenhum log de auditoria encontrado para o usuário.');
       }
       setAuditLogs(logs || []);
