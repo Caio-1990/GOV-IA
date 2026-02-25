@@ -64,7 +64,7 @@ const Dashboard = () => {
       const { data, error } = await (supabase as any)
         .schema('gov_ai')
         .from('logs_auditoria')
-        .select('*, perfis(nome), assistentes(nome)')
+        .select('*, perfis!fk_logs_perfis(nome), assistentes(nome)')
         .order('created_at', { ascending: false })
         .limit(10);
 

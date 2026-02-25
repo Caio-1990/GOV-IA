@@ -35,7 +35,7 @@ const Sidebar = () => {
         </div>
         <div>
           <h1 className="text-lg font-bold text-[#F8F9FA] leading-tight">Gov IA</h1>
-          <p className="text-[10px] text-[#D4A017] font-bold uppercase tracking-widest">Polícia Penal</p>
+          
         </div>
       </div>
 
