@@ -15,7 +15,8 @@ const Index = () => {
         if (profile?.perfil === 'admin') {
           navigate('/admin');
         } else {
-          navigate('/chat');
+          // Redireciona para o marketplace de assistentes
+          navigate('/assistentes');
         }
       } else {
         navigate('/login');

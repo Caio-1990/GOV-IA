@@ -41,7 +41,8 @@ const Login = () => {
       if (profile.perfil === 'admin') {
         navigate('/admin');
       } else {
-        navigate('/chat');
+        // Redireciona para o marketplace de assistentes
+        navigate('/assistentes');
       }
     } catch (error: any) {
       toast.error(error.message || 'Erro ao entrar no sistema.');
