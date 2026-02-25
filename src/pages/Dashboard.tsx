@@ -20,8 +20,7 @@ const Dashboard = () => {
   const [stats, setStats] = useState({
     totalConversas: 0,
     totalMensagens: 0,
-    totalTokens: 0,
-    custoEstimado: 0
+    totalTokens: 0
   });
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
@@ -36,33 +35,34 @@ const Dashboard = () => {
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
-      // 1. Buscar estatísticas básicas da view
-      const { data: consumoData } = await supabase
+      // 1. Buscar estatísticas básicas da view de consumo
+      const { data: consumoData } = await (supabase as any)
+        .schema('gov_ai')
         .from('vw_consumo_usuarios')
         .select('*')
         .eq('id', profile?.id)
         .single();
 
       // 2. Buscar soma direta de tokens da tabela mensagens para garantir precisão
-      // Filtramos mensagens que pertencem às conversas do usuário logado
-      const { data: mensagensTokens } = await supabase
+      const { data: mensagensTokens } = await (supabase as any)
+        .schema('gov_ai')
         .from('mensagens')
         .select('tokens_total, conversas!inner(user_id)')
         .eq('conversas.user_id', profile?.id);
 
-      const totalTokensCalculado = mensagensTokens?.reduce((acc, msg) => acc + (Number(msg.tokens_total) || 0), 0) || 0;
+      const totalTokensCalculado = mensagensTokens?.reduce((acc: number, msg: any) => acc + (Number(msg.tokens_total) || 0), 0) || 0;
 
       if (consumoData) {
         setStats({
           totalConversas: Number(consumoData.total_conversas || 0),
           totalMensagens: Number(consumoData.total_mensagens || 0),
-          totalTokens: totalTokensCalculado, // Usando o valor calculado diretamente
-          custoEstimado: Number(consumoData.custo_estimado_usd || 0)
+          totalTokens: totalTokensCalculado
         });
       }
 
       // 3. Buscar conversas recentes
-      const { data: conversas } = await supabase
+      const { data: conversas } = await (supabase as any)
+        .schema('gov_ai')
         .from('conversas')
         .select('*, assistentes(nome)')
         .eq('user_id', profile?.id)
@@ -71,8 +71,9 @@ const Dashboard = () => {
       
       setRecentActivity(conversas || []);
 
-      // 4. Buscar logs de auditoria
-      const { data: logs } = await supabase
+      // 4. Buscar logs de auditoria (Garantindo o schema gov_ai)
+      const { data: logs } = await (supabase as any)
+        .schema('gov_ai')
         .from('logs_auditoria')
         .select('*')
         .eq('user_id', profile?.id)
@@ -97,7 +98,7 @@ const Dashboard = () => {
           <p className="text-[#F8F9FA]/60">Bem-vindo, {profile?.nome}. Aqui está o resumo da sua atividade.</p>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           <GovCard title="Total de Conversas" icon={<MessageSquare className="w-5 h-5" />}>
             <span className="text-4xl font-bold text-[#F8F9FA]">{stats.totalConversas}</span>
             <p className="text-xs text-[#F8F9FA]/40 mt-2">Sessões iniciadas</p>
@@ -109,10 +110,6 @@ const Dashboard = () => {
           <GovCard title="Tokens Processados" icon={<Zap className="w-5 h-5" />}>
             <span className="text-4xl font-bold text-[#F8F9FA]">{stats.totalTokens.toLocaleString()}</span>
             <p className="text-xs text-[#F8F9FA]/40 mt-2">Soma de tokens_total</p>
-          </GovCard>
-          <GovCard title="Custo Estimado (USD)" icon={<FileText className="w-5 h-5" />}>
-            <span className="text-4xl font-bold text-[#F8F9FA]">${stats.custoEstimado.toFixed(4)}</span>
-            <p className="text-xs text-[#F8F9FA]/40 mt-2">Baseado no uso de tokens</p>
           </GovCard>
         </div>
 
@@ -146,7 +143,7 @@ const Dashboard = () => {
                   <div key={log.id} className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10">
                     <div className="flex flex-col">
                       <span className="text-xs text-[#F8F9FA]/80 font-medium">{log.acao}</span>
-                      <span className="text-[10px] text-[#F8F9FA]/40">{log.ip} • {log.user_agent?.substring(0, 30)}...</span>
+                      <span className="text-[10px] text-[#F8F9FA]/40">{log.ip || 'IP não registrado'} • {log.user_agent?.substring(0, 30)}...</span>
                     </div>
                     <span className="text-[10px] font-mono text-[#D4A017]">
                       {format(new Date(log.created_at), "HH:mm:ss")}
