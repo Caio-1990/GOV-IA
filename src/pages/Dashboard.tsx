@@ -63,52 +63,47 @@ const Dashboard = () => {
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchAuditLogs = async (userId: string) => {
-    const schemas = ['gov_ai', 'public'];
-    let lastError: unknown = null;
-
-    for (const schema of schemas) {
-      const { data, error } = await (supabase as any)
-        .schema(schema)
-        .from('logs_auditoria')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(10);
-
-      if (error) {
-        lastError = error;
-        console.warn(`Falha ao buscar logs na schema ${schema}:`, error);
-        continue;
-      }
-
-      lastError = null;
-
-      if (data && data.length > 0) {
-        return data;
-      }
-
-      if (schema === schemas[schemas.length - 1]) {
-        return data ?? [];
-      }
-    }
-
-    if (lastError) {
-      throw lastError;
-    }
-
-    return [];
-  };
-
   useEffect(() => {
     if (profile?.id) {
       fetchDashboardData(profile.id);
     }
   }, [profile?.id]);
 
+  const fetchAuditLogs = async (userId: string) => {
+    // Try gov_ai first, then public as a fallback. Don't throw — return whatever we can.
+    const schemas = ['gov_ai', 'public'];
+    for (const schema of schemas) {
+      try {
+        const { data, error } = await (supabase as any)
+          .schema(schema)
+          .from('logs_auditoria')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(10);
+
+        if (error) {
+          console.warn(`logs_auditoria query failed on schema ${schema}:`, error);
+          continue;
+        }
+
+        if (data && data.length > 0) {
+          return data;
+        }
+      } catch (err) {
+        console.warn(`Exception querying logs_auditoria on schema ${schema}:`, err);
+        continue;
+      }
+    }
+
+    // Nothing found
+    return [];
+  };
+
   const fetchDashboardData = async (userId: string) => {
     setLoading(true);
 
+    // Attempt consumo view (optional) — failure shouldn't block the page
     try {
       const { data: consumoData, error: consumoError } = await (supabase as any)
         .schema('gov_ai')
@@ -118,9 +113,20 @@ const Dashboard = () => {
         .single();
 
       if (consumoError) {
-        throw consumoError;
+        console.warn('vw_consumo_usuarios not accessible or returned an error:', consumoError);
+      } else if (consumoData) {
+        setStats({
+          totalConversas: Number(consumoData.total_conversas || 0),
+          totalMensagens: Number(consumoData.total_mensagens || 0),
+          totalTokens: Number(consumoData.total_tokens || 0),
+        });
       }
+    } catch (err) {
+      console.warn('Erro ao buscar vw_consumo_usuarios:', err);
+    }
 
+    // Attempt to fetch recent conversations
+    try {
       const { data: conversas, error: conversasError } = await (supabase as any)
         .schema('gov_ai')
         .from('conversas')
@@ -130,29 +136,32 @@ const Dashboard = () => {
         .limit(5);
 
       if (conversasError) {
-        throw conversasError;
-      }
-
-      const logs = await fetchAuditLogs(userId);
-
-      if (consumoData) {
-        setStats({
-          totalConversas: Number(consumoData.total_conversas || 0),
-          totalMensagens: Number(consumoData.total_mensagens || 0),
-          totalTokens: Number(consumoData.total_tokens || 0),
-        });
+        console.warn('Erro ao buscar conversas:', conversasError);
+        toast.error('Não foi possível carregar conversas recentes.');
+        setRecentActivity([]);
       } else {
-        setStats((prev) => ({ ...prev, totalTokens: prev.totalTokens }));
+        setRecentActivity(conversas || []);
       }
-
-      setRecentActivity(conversas || []);
-      setAuditLogs(logs);
-    } catch (error) {
-      console.error('Erro ao carregar dashboard:', error);
-      toast.error('Não foi possível carregar o dashboard agora.');
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      console.error('Exception fetching conversas:', err);
+      setRecentActivity([]);
     }
+
+    // Attempt to fetch audit logs using fallback
+    try {
+      const logs = await fetchAuditLogs(userId);
+      if (!logs || logs.length === 0) {
+        // no logs found — inform but don't block
+        // don't spam the user with toasts; only show one lightweight hint
+        console.info('Nenhum log de auditoria encontrado para o usuário.');
+      }
+      setAuditLogs(logs || []);
+    } catch (err) {
+      console.error('Erro ao buscar logs de auditoria:', err);
+      setAuditLogs([]);
+    }
+
+    setLoading(false);
   };
 
   const formatDateTime = (value?: string) => {
@@ -245,7 +254,7 @@ const Dashboard = () => {
                               {log.modelo && (
                                 <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#D4A017]/10 text-[#D4A017] text-[9px] font-bold">
                                   <Cpu className="w-2 h-2" />
-                                  {log.modelo.toUpperCase()}
+                                  {String(log.modelo).toUpperCase()}
                                 </span>
                               )}
                             </div>
