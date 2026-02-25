@@ -10,7 +10,8 @@ import {
   Clock, 
   FileText, 
   Zap,
-  Activity
+  Activity,
+  Cpu
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -43,7 +44,7 @@ const Dashboard = () => {
         .eq('id', profile?.id)
         .single();
 
-      // 2. Buscar soma direta de tokens da tabela mensagens para garantir precisão
+      // 2. Buscar soma direta de tokens da tabela mensagens
       const { data: mensagensTokens } = await (supabase as any)
         .schema('gov_ai')
         .from('mensagens')
@@ -71,7 +72,7 @@ const Dashboard = () => {
       
       setRecentActivity(conversas || []);
 
-      // 4. Buscar logs de auditoria (Garantindo o schema gov_ai)
+      // 4. Buscar logs de auditoria com as novas colunas
       const { data: logs } = await (supabase as any)
         .schema('gov_ai')
         .from('logs_auditoria')
@@ -141,11 +142,21 @@ const Dashboard = () => {
               {auditLogs.length > 0 ? (
                 auditLogs.map((log) => (
                   <div key={log.id} className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10">
-                    <div className="flex flex-col">
-                      <span className="text-xs text-[#F8F9FA]/80 font-medium">{log.acao}</span>
-                      <span className="text-[10px] text-[#F8F9FA]/40">{log.ip || 'IP não registrado'} • {log.user_agent?.substring(0, 30)}...</span>
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-[#F8F9FA] font-bold uppercase tracking-wider">{log.acao.replace('_', ' ')}</span>
+                        {log.modelo && (
+                          <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#D4A017]/10 text-[#D4A017] text-[9px] font-bold">
+                            <Cpu className="w-2 h-2" /> {log.modelo.toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-[#F8F9FA]/40 truncate max-w-[250px]">
+                        {log.tokens_utilizados ? `${log.tokens_utilizados} tokens • ` : ''}
+                        {log.user_agent?.substring(0, 40)}...
+                      </span>
                     </div>
-                    <span className="text-[10px] font-mono text-[#D4A017]">
+                    <span className="text-[10px] font-mono text-[#D4A017] whitespace-nowrap">
                       {format(new Date(log.created_at), "HH:mm:ss")}
                     </span>
                   </div>
