@@ -64,8 +64,7 @@ const Dashboard = () => {
       const { data, error } = await (supabase as any)
         .schema('gov_ai')
         .from('logs_auditoria')
-        .select('*')
-        .eq('user_id', userId)
+        .select('*, perfis(nome), assistentes(nome)')
         .order('created_at', { ascending: false })
         .limit(10);
 
@@ -229,8 +228,21 @@ const Dashboard = () => {
                       return (
                         <div key={log.id} className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10 last:border-none">
                           <div className="flex-1 flex flex-col gap-1">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-xs text-[#F8F9FA] font-bold uppercase tracking-wider">{(log.acao ?? '').replace(/_/g, ' ')}</span>
+
+                              {log.perfis?.nome && (
+                                <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-[#1A2F5A] text-[#F8F9FA]/70 text-[10px] font-bold">
+                                  👤 {log.perfis.nome}
+                                </span>
+                              )}
+
+                              {log.assistentes?.nome && (
+                                <span className="flex items-center gap-1 px-2 py-0.5 rounded bg-[#0B1221]/20 text-[#F8F9FA]/70 text-[10px] font-bold">
+                                  🤖 {log.assistentes.nome}
+                                </span>
+                              )}
+
                               {log.modelo && (
                                 <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#D4A017]/10 text-[#D4A017] text-[9px] font-bold">
                                   <Cpu className="w-2 h-2" />
