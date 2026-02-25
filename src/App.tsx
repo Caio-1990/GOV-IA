@@ -10,6 +10,7 @@ import Assistants from "./pages/Assistants";
 import Chat from "./pages/Chat";
 import Admin from "./pages/Admin";
 import NotFound from "./pages/NotFound";
+import Sidebar from "./components/Sidebar";
 import { useAuth } from "./hooks/useAuth";
 
 const queryClient = new QueryClient();
