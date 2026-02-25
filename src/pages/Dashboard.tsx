@@ -8,6 +8,49 @@ import { useAuth } from '@/hooks/useAuth';
 import { MessageSquare, Activity, Zap, Cpu } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { toast } from 'sonner';
+
+const parseLogDetails = (details?: string) => {
+  if (!details) {
+    return null;
+  }
+
+  const tryParse = (value: string) => {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return null;
+    }
+  };
+
+  const normalized = details.trim();
+  let parsedValue: unknown = tryParse(normalized);
+
+  if (typeof parsedValue === 'string') {
+    parsedValue = tryParse(parsedValue) ?? parsedValue;
+  }
+
+  if (typeof parsedValue === 'object' && parsedValue !== null) {
+    if (typeof (parsedValue as Record<string, unknown>).mensagem === 'string') {
+      return (parsedValue as Record<string, string>).mensagem;
+    }
+
+    const values = Object.values(parsedValue as Record<string, unknown>)
+      .filter((value) => typeof value === 'string')
+      .join(' • ')
+      .trim();
+
+    if (values) {
+      return values;
+    }
+  }
+
+  if (typeof parsedValue === 'string') {
+    return parsedValue;
+  }
+
+  return normalized;
+};
 
 const Dashboard = () => {
   const { profile } = useAuth();
@@ -20,6 +63,43 @@ const Dashboard = () => {
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const fetchAuditLogs = async (userId: string) => {
+    const schemas = ['gov_ai', 'public'];
+    let lastError: unknown = null;
+
+    for (const schema of schemas) {
+      const { data, error } = await (supabase as any)
+        .schema(schema)
+        .from('logs_auditoria')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      if (error) {
+        lastError = error;
+        console.warn(`Falha ao buscar logs na schema ${schema}:`, error);
+        continue;
+      }
+
+      lastError = null;
+
+      if (data && data.length > 0) {
+        return data;
+      }
+
+      if (schema === schemas[schemas.length - 1]) {
+        return data ?? [];
+      }
+    }
+
+    if (lastError) {
+      throw lastError;
+    }
+
+    return [];
+  };
+
   useEffect(() => {
     if (profile?.id) {
       fetchDashboardData(profile.id);
@@ -30,14 +110,18 @@ const Dashboard = () => {
     setLoading(true);
 
     try {
-      const { data: consumoData } = await (supabase as any)
+      const { data: consumoData, error: consumoError } = await (supabase as any)
         .schema('gov_ai')
         .from('vw_consumo_usuarios')
         .select('*')
         .eq('id', userId)
         .single();
 
-      const { data: conversas } = await (supabase as any)
+      if (consumoError) {
+        throw consumoError;
+      }
+
+      const { data: conversas, error: conversasError } = await (supabase as any)
         .schema('gov_ai')
         .from('conversas')
         .select('*, assistentes(nome)')
@@ -45,13 +129,11 @@ const Dashboard = () => {
         .order('created_at', { ascending: false })
         .limit(5);
 
-      const { data: logs } = await (supabase as any)
-        .schema('gov_ai')
-        .from('logs_auditoria')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(10);
+      if (conversasError) {
+        throw conversasError;
+      }
+
+      const logs = await fetchAuditLogs(userId);
 
       if (consumoData) {
         setStats({
@@ -64,9 +146,10 @@ const Dashboard = () => {
       }
 
       setRecentActivity(conversas || []);
-      setAuditLogs(logs || []);
+      setAuditLogs(logs);
     } catch (error) {
       console.error('Erro ao carregar dashboard:', error);
+      toast.error('Não foi possível carregar o dashboard agora.');
     } finally {
       setLoading(false);
     }
@@ -147,31 +230,34 @@ const Dashboard = () => {
               <GovCard title="Logs de Auditoria">
                 <div className="space-y-4">
                   {auditLogs.length > 0 ? (
-                    auditLogs.map((log) => (
-                      <div
-                        key={log.id}
-                        className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10 last:border-none"
-                      >
-                        <div className="flex-1 flex flex-col gap-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-[#F8F9FA] font-bold uppercase tracking-wider">
-                              {(log.acao ?? '').replace(/_/g, ' ')}
-                            </span>
-                            {log.modelo && (
-                              <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#D4A017]/10 text-[#D4A017] text-[9px] font-bold">
-                                <Cpu className="w-2 h-2" />
-                                {log.modelo.toUpperCase()}
+                    auditLogs.map((log) => {
+                      const logMessage = parseLogDetails(log.detalhes);
+                      return (
+                        <div
+                          key={log.id}
+                          className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10 last:border-none"
+                        >
+                          <div className="flex-1 flex flex-col gap-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-[#F8F9FA] font-bold uppercase tracking-wider">
+                                {(log.acao ?? '').replace(/_/g, ' ')}
                               </span>
-                            )}
+                              {log.modelo && (
+                                <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#D4A017]/10 text-[#D4A017] text-[9px] font-bold">
+                                  <Cpu className="w-2 h-2" />
+                                  {log.modelo.toUpperCase()}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-[#F8F9FA]/40 truncate max-w-[280px]">
+                              {log.tokens_utilizados ? `${log.tokens_utilizados} tokens • ` : ''}
+                              {logMessage ?? log.detalhes ?? 'Detalhes indisponíveis'}
+                            </p>
                           </div>
-                          <p className="text-[10px] text-[#F8F9FA]/40 truncate max-w-[280px]">
-                            {log.tokens_utilizados ? `${log.tokens_utilizados} tokens • ` : ''}
-                            {log.detalhes ? log.detalhes : 'Detalhes indisponíveis'}
-                          </p>
+                          <span className="text-[10px] font-mono text-[#D4A017] whitespace-nowrap">{formatLogTime(log.created_at)}</span>
                         </div>
-                        <span className="text-[10px] font-mono text-[#D4A017] whitespace-nowrap">{formatLogTime(log.created_at)}</span>
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <p className="text-sm text-[#F8F9FA]/40 text-center py-4">Nenhum log disponível.</p>
                   )}
