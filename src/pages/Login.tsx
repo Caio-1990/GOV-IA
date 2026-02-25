@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { GovButton } from '@/components/ui/GovButton';
 import { Shield, Lock, Mail } from 'lucide-react';
@@ -48,7 +48,6 @@ const Login = () => {
       if (profile.perfil === 'admin') {
         navigate('/admin');
       } else {
-        // Redireciona para o marketplace de assistentes
         navigate('/assistentes');
       }
     } catch (error: any) {
@@ -104,15 +103,6 @@ const Login = () => {
               Entrar no Sistema
             </GovButton>
           </form>
-
-          <div className="mt-8 text-center">
-            <p className="text-[#F8F9FA]/60 text-sm">
-              Não possui acesso?{' '}
-              <Link to="/cadastro" className="text-[#D4A017] hover:underline font-semibold">
-                Solicitar Cadastro
-              </Link>
-            </p>
-          </div>
         </div>
       </div>
     </div>
