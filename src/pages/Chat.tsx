@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase, type Assistant, type Conversation, type Message } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
@@ -31,9 +31,38 @@ const Chat = () => {
   useEffect(() => {
     if (assistantId) {
       fetchAssistant();
-      fetchConversations();
     }
   }, [assistantId]);
+
+  const fetchAssistant = async () => {
+    const { data, error } = await supabase
+      .from('assistentes')
+      .select('*')
+      .eq('id', assistantId)
+      .single();
+    if (!error) setAssistant(data);
+  };
+
+  const fetchConversations = useCallback(async () => {
+    if (!assistantId || !profile?.id) return;
+
+    const { data, error } = await supabase
+      .from('conversas')
+      .select('*')
+      .eq('assistente_id', assistantId)
+      .eq('user_id', profile.id)
+      .order('created_at', { ascending: false });
+
+    if (!error) {
+      const list = data || [];
+      setConversations(list);
+      setActiveConversation((prev) => prev ?? list[0]?.id ?? null);
+    }
+  }, [assistantId, profile?.id]);
+
+  useEffect(() => {
+    fetchConversations();
+  }, [fetchConversations]);
 
   useEffect(() => {
     if (activeConversation) {
@@ -46,25 +75,6 @@ const Chat = () => {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
-
-  const fetchAssistant = async () => {
-    const { data, error } = await supabase
-      .from('assistentes')
-      .select('*')
-      .eq('id', assistantId)
-      .single();
-    if (!error) setAssistant(data);
-  };
-
-  const fetchConversations = async () => {
-    const { data, error } = await supabase
-      .from('conversas')
-      .select('*')
-      .eq('assistente_id', assistantId)
-      .eq('user_id', profile?.id)
-      .order('created_at', { ascending: false });
-    if (!error) setConversations(data || []);
-  };
 
   const fetchMessages = async (id: string) => {
     const { data, error } = await supabase
@@ -85,21 +95,24 @@ const Chat = () => {
 
     let convId = activeConversation;
     if (!convId) {
-      const { data, error } = await supabase.from('conversas').insert({
-        user_id: profile?.id,
-        assistente_id: assistant.id,
-        titulo: userMsg.substring(0, 40)
-      }).select().single();
-      
+      const { data, error } = await supabase
+        .from('conversas')
+        .insert({
+          user_id: profile?.id,
+          assistente_id: assistant.id,
+          titulo: userMsg.substring(0, 40),
+        })
+        .select()
+        .single();
+
       if (error) {
         toast.error('Erro ao criar conversa.');
         setIsSending(false);
         return;
       }
-      
+
       convId = data.id;
 
-      // Registro de log de auditoria
       await (supabase as any).schema('gov_ai').from('logs_auditoria').insert({
         user_id: profile?.id,
         acao: 'conversa_iniciada',
@@ -115,7 +128,7 @@ const Chat = () => {
     const { error: msgError } = await supabase.from('mensagens').insert({
       conversa_id: convId,
       role: 'user',
-      conteudo: userMsg
+      conteudo: userMsg,
     });
 
     if (msgError) {
@@ -124,7 +137,16 @@ const Chat = () => {
       return;
     }
 
-    setMessages(prev => [...prev, { id: 'temp', role: 'user', conteudo: userMsg, created_at: new Date().toISOString(), conversa_id: convId! }]);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: 'temp',
+        role: 'user',
+        conteudo: userMsg,
+        created_at: new Date().toISOString(),
+        conversa_id: convId!,
+      },
+    ]);
     setIsTyping(true);
 
     try {
@@ -135,10 +157,10 @@ const Chat = () => {
           conversa_id: convId,
           assistente_id: assistant.id,
           mensagem: userMsg,
-          documentos: documents
-        })
+          documentos: documents,
+        }),
       });
-      
+
       if (response.ok) {
         fetchMessages(convId);
       }
@@ -153,10 +175,10 @@ const Chat = () => {
   return (
     <div className="flex h-screen bg-[#050B17]">
       <Sidebar />
-      
+
       <aside className="w-72 border-r border-[#2D6A4F]/20 bg-[#0B1221]/50 flex flex-col">
         <div className="p-4 border-b border-[#2D6A4F]/20">
-          <button 
+          <button
             onClick={() => navigate('/assistentes')}
             className="flex items-center gap-2 text-xs text-[#F8F9FA]/60 hover:text-[#D4A017] mb-4 transition-colors"
           >
@@ -169,15 +191,15 @@ const Chat = () => {
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
           <p className="text-[10px] uppercase tracking-widest text-[#F8F9FA]/40 mb-2">Histórico</p>
-          {conversations.map(conv => (
+          {conversations.map((conv) => (
             <button
               key={conv.id}
               onClick={() => setActiveConversation(conv.id)}
               className={cn(
-                "w-full text-left p-3 rounded-xl text-sm transition-all",
-                activeConversation === conv.id 
-                  ? "bg-[#1B4332] text-[#F8F9FA] border border-[#2D6A4F]/40" 
-                  : "text-[#F8F9FA]/60 hover:bg-[#1A2F5A]/30"
+                'w-full text-left p-3 rounded-xl text-sm transition-all',
+                activeConversation === conv.id
+                  ? 'bg-[#1B4332] text-[#F8F9FA] border border-[#2D6A4F]/40'
+                  : 'text-[#F8F9FA]/60 hover:bg-[#1A2F5A]/30',
               )}
             >
               <div className="flex items-center gap-2">
@@ -204,13 +226,15 @@ const Chat = () => {
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {messages.map((msg, i) => (
-            <div key={i} className={cn("flex", msg.role === 'user' ? "justify-end" : "justify-start")}>
-              <div className={cn(
-                "max-w-[80%] p-4 rounded-2xl shadow-lg",
-                msg.role === 'user' 
-                  ? "bg-[#1B4332] text-[#F8F9FA] rounded-tr-none" 
-                  : "bg-[#1C1C1E] border border-[#2D6A4F]/30 text-[#F8F9FA] rounded-tl-none"
-              )}>
+            <div key={i} className={cn('flex', msg.role === 'user' ? 'justify-end' : 'justify-start')}>
+              <div
+                className={cn(
+                  'max-w-[80%] p-4 rounded-2xl shadow-lg',
+                  msg.role === 'user'
+                    ? 'bg-[#1B4332] text-[#F8F9FA] rounded-tr-none'
+                    : 'bg-[#1C1C1E] border border-[#2D6A4F]/30 text-[#F8F9FA] rounded-tl-none',
+                )}
+              >
                 <ReactMarkdown className="text-sm leading-relaxed prose prose-invert max-w-none">
                   {msg.conteudo}
                 </ReactMarkdown>
@@ -233,22 +257,22 @@ const Chat = () => {
 
         <div className="p-6 bg-gradient-to-t from-[#050B17] to-transparent">
           <div className="max-w-4xl mx-auto space-y-4">
-            <DocumentManager 
+            <DocumentManager
               uploadedFiles={documents}
-              onUploadFiles={(files) => setDocuments(prev => [...prev, ...files])}
-              onRemoveFile={(id) => setDocuments(prev => prev.filter(f => f.id !== id))}
+              onUploadFiles={(files) => setDocuments((prev) => [...prev, ...files])}
+              onRemoveFile={(id) => setDocuments((prev) => prev.filter((f) => f.id !== id))}
               onDownloadDocument={() => {}}
               className="bg-[#0B1221]/80"
             />
             <form onSubmit={handleSendMessage} className="relative">
-              <input 
+              <input
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Digite sua mensagem institucional..."
                 className="w-full bg-[#1C1C1E] border border-[#2D6A4F]/40 rounded-2xl py-4 pl-6 pr-16 text-[#F8F9FA] focus:outline-none focus:border-[#D4A017] shadow-2xl"
               />
-              <button 
+              <button
                 type="submit"
                 disabled={isSending || !input.trim()}
                 className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-[#D4A017] rounded-xl flex items-center justify-center text-[#1C1C1E] hover:bg-[#F1C40F] transition-colors disabled:opacity-50"
