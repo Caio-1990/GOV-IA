@@ -1,68 +1,152 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
 import { GovCard } from '@/components/ui/GovCard';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/hooks/useAuth';
 import { 
   MessageSquare, 
   Clock, 
   FileText, 
-  Zap 
+  Zap,
+  Activity
 } from 'lucide-react';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 const Dashboard = () => {
+  const { profile } = useAuth();
+  const [stats, setStats] = useState({
+    totalConversas: 0,
+    totalMensagens: 0,
+    totalTokens: 0,
+    custoEstimado: 0
+  });
+  const [recentActivity, setRecentActivity] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (profile) {
+      fetchDashboardData();
+    }
+  }, [profile]);
+
+  const fetchDashboardData = async () => {
+    setLoading(true);
+    try {
+      // 1. Buscar estatísticas da view de consumo
+      const { data: consumoData } = await supabase
+        .from('vw_consumo_usuarios')
+        .select('*')
+        .eq('id', profile?.id)
+        .single();
+
+      if (consumoData) {
+        setStats({
+          totalConversas: Number(consumoData.total_conversas || 0),
+          totalMensagens: Number(consumoData.total_mensagens || 0),
+          totalTokens: Number(consumoData.total_tokens || 0),
+          custoEstimado: Number(consumoData.custo_estimado_usd || 0)
+        });
+      }
+
+      // 2. Buscar conversas recentes
+      const { data: conversas } = await supabase
+        .from('conversas')
+        .select('*, assistentes(nome)')
+        .eq('user_id', profile?.id)
+        .order('created_at', { ascending: false })
+        .limit(5);
+      
+      setRecentActivity(conversas || []);
+
+      // 3. Buscar logs de auditoria
+      const { data: logs } = await supabase
+        .from('logs_auditoria')
+        .select('*')
+        .eq('user_id', profile?.id)
+        .order('created_at', { ascending: false })
+        .limit(10);
+      
+      setAuditLogs(logs || []);
+
+    } catch (error) {
+      console.error('Erro ao carregar dashboard:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="flex min-h-screen bg-[#050B17]">
       <Sidebar />
       <main className="flex-1 p-8 overflow-y-auto">
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-[#F8F9FA] font-sora">Dashboard Institucional</h1>
-          <p className="text-[#F8F9FA]/60">Visão geral da sua atividade e produtividade com IA.</p>
+          <p className="text-[#F8F9FA]/60">Bem-vindo, {profile?.nome}. Aqui está o resumo da sua atividade.</p>
         </header>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <GovCard title="Total de Consultas" icon={<MessageSquare className="w-5 h-5" />}>
-            <span className="text-4xl font-bold text-[#F8F9FA]">128</span>
-            <p className="text-xs text-green-500 mt-2">+12% esta semana</p>
+          <GovCard title="Total de Conversas" icon={<MessageSquare className="w-5 h-5" />}>
+            <span className="text-4xl font-bold text-[#F8F9FA]">{stats.totalConversas}</span>
+            <p className="text-xs text-[#F8F9FA]/40 mt-2">Sessões iniciadas</p>
           </GovCard>
-          <GovCard title="Tempo Economizado" icon={<Clock className="w-5 h-5" />}>
-            <span className="text-4xl font-bold text-[#F8F9FA]">42h</span>
-            <p className="text-xs text-[#F8F9FA]/40 mt-2">Estimativa baseada em tarefas</p>
+          <GovCard title="Mensagens Trocadas" icon={<Activity className="w-5 h-5" />}>
+            <span className="text-4xl font-bold text-[#F8F9FA]">{stats.totalMensagens}</span>
+            <p className="text-xs text-[#F8F9FA]/40 mt-2">Interações com a IA</p>
           </GovCard>
-          <GovCard title="Documentos Analisados" icon={<FileText className="w-5 h-5" />}>
-            <span className="text-4xl font-bold text-[#F8F9FA]">85</span>
-            <p className="text-xs text-[#F8F9FA]/40 mt-2">Arquivos PDF, DOCX e TXT</p>
+          <GovCard title="Tokens Processados" icon={<Zap className="w-5 h-5" />}>
+            <span className="text-4xl font-bold text-[#F8F9FA]">{stats.totalTokens.toLocaleString()}</span>
+            <p className="text-xs text-[#F8F9FA]/40 mt-2">Volume de dados</p>
           </GovCard>
-          <GovCard title="Eficiência Operacional" icon={<Zap className="w-5 h-5" />}>
-            <span className="text-4xl font-bold text-[#F8F9FA]">94%</span>
-            <p className="text-xs text-green-500 mt-2">Taxa de acerto da IA</p>
+          <GovCard title="Custo Estimado (USD)" icon={<FileText className="w-5 h-5" />}>
+            <span className="text-4xl font-bold text-[#F8F9FA]">${stats.custoEstimado.toFixed(4)}</span>
+            <p className="text-xs text-[#F8F9FA]/40 mt-2">Baseado no uso de tokens</p>
           </GovCard>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <GovCard title="Atividade Recente">
+          <GovCard title="Conversas Recentes">
             <div className="space-y-4">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center gap-4 p-3 rounded-xl bg-[#1A2F5A]/10 border border-[#2D6A4F]/10">
-                  <div className="w-10 h-10 rounded-lg bg-[#1B4332] flex items-center justify-center">
-                    <MessageSquare className="w-5 h-5 text-[#D4A017]" />
+              {recentActivity.length > 0 ? (
+                recentActivity.map((conv) => (
+                  <div key={conv.id} className="flex items-center gap-4 p-3 rounded-xl bg-[#1A2F5A]/10 border border-[#2D6A4F]/10">
+                    <div className="w-10 h-10 rounded-lg bg-[#1B4332] flex items-center justify-center">
+                      <MessageSquare className="w-5 h-5 text-[#D4A017]" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-[#F8F9FA] truncate">{conv.titulo || 'Nova Conversa'}</p>
+                      <p className="text-xs text-[#F8F9FA]/40">
+                        {format(new Date(conv.created_at), "dd 'de' MMMM 'às' HH:mm", { locale: ptBR })} • {conv.assistentes?.nome}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-bold text-[#F8F9FA]">Análise de Relatório de Ocorrência</p>
-                    <p className="text-xs text-[#F8F9FA]/40">Há 2 horas • Assistente Jurídico</p>
-                  </div>
-                </div>
-              ))}
+                ))
+              ) : (
+                <p className="text-sm text-[#F8F9FA]/40 text-center py-4">Nenhuma atividade registrada.</p>
+              )}
             </div>
           </GovCard>
+          
           <GovCard title="Logs de Auditoria">
             <div className="space-y-4">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10">
-                  <span className="text-xs text-[#F8F9FA]/60">Acesso ao sistema via IP 187.xx.xx.xx</span>
-                  <span className="text-[10px] font-mono text-[#D4A017]">14:22:05</span>
-                </div>
-              ))}
+              {auditLogs.length > 0 ? (
+                auditLogs.map((log) => (
+                  <div key={log.id} className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10">
+                    <div className="flex flex-col">
+                      <span className="text-xs text-[#F8F9FA]/80 font-medium">{log.acao}</span>
+                      <span className="text-[10px] text-[#F8F9FA]/40">{log.ip} • {log.user_agent?.substring(0, 30)}...</span>
+                    </div>
+                    <span className="text-[10px] font-mono text-[#D4A017]">
+                      {format(new Date(log.created_at), "HH:mm:ss")}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-[#F8F9FA]/40 text-center py-4">Nenhum log disponível.</p>
+              )}
             </div>
           </GovCard>
         </div>

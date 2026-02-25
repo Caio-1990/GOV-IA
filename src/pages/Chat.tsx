@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import Sidebar from '@/components/Sidebar';
 import { GovButton } from '@/components/ui/GovButton';
 import DocumentManager, { type UploadedDocument } from '@/components/DocumentManager';
-import { Send, Plus, MessageSquare, ChevronLeft } from 'lucide-react';
+import { Send, Plus, MessageSquare, ChevronLeft, Bot } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -115,7 +115,6 @@ const Chat = () => {
     setMessages(prev => [...prev, { id: 'temp', role: 'user', conteudo: userMsg, created_at: new Date().toISOString(), conversa_id: convId! }]);
     setIsTyping(true);
 
-    // Simulação de Webhook ou chamada real
     try {
       const response = await fetch(N8N_WEBHOOK_URL!, {
         method: 'POST',
@@ -143,7 +142,6 @@ const Chat = () => {
     <div className="flex h-screen bg-[#050B17]">
       <Sidebar />
       
-      {/* Histórico Lateral do Assistente */}
       <aside className="w-72 border-r border-[#2D6A4F]/20 bg-[#0B1221]/50 flex flex-col">
         <div className="p-4 border-b border-[#2D6A4F]/20">
           <button 
@@ -179,7 +177,6 @@ const Chat = () => {
         </div>
       </aside>
 
-      {/* Área de Chat */}
       <main className="flex-1 flex flex-col relative">
         <header className="p-6 border-b border-[#2D6A4F]/20 bg-[#0B1221]/30 backdrop-blur-md">
           <div className="flex items-center gap-4">
