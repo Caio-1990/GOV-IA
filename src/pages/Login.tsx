@@ -9,6 +9,7 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const navigate = useNavigate();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -57,6 +58,27 @@ const Login = () => {
     }
   };
 
+  const handleForgotPassword = async () => {
+    if (!email) {
+      toast.error('Informe o e-mail usado no cadastro para receber o link.');
+      return;
+    }
+
+    setResetting(true);
+    try {
+      const redirectTo = `${window.location.origin}/login`;
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+
+      if (error) throw error;
+
+      toast.success('Enviamos um link para redefinir sua senha.');
+    } catch (error: any) {
+      toast.error(error.message || 'Erro ao solicitar redefinição de senha.');
+    } finally {
+      setResetting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#1A2F5A] bg-gradient-to-br from-[#1A2F5A] via-[#1C1C1E] to-[#1B4332] p-4">
       <div className="w-full max-w-md z-10">
@@ -101,6 +123,15 @@ const Login = () => {
 
             <GovButton type="submit" className="w-full py-4 text-lg" isLoading={loading}>
               Entrar no Sistema
+            </GovButton>
+
+            <GovButton
+              type="button"
+              isLoading={resetting}
+              onClick={handleForgotPassword}
+              className="w-full py-3 text-sm font-semibold uppercase tracking-[0.3em] bg-[#1B4332]/60 border border-[#D4A017]/60 text-[#D4A017] hover:bg-[#D4A017]/10 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4A017]"
+            >
+              Esqueci minha senha
             </GovButton>
           </form>
         </div>
