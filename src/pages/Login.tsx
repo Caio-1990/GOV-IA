@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { GovButton } from '@/components/ui/GovButton';
+import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 import { Shield, Lock, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -10,6 +11,8 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [isDialogOpen, setDialogOpen] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
   const navigate = useNavigate();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -58,20 +61,42 @@ const Login = () => {
     }
   };
 
-  const handleForgotPassword = async () => {
-    if (!email) {
-      toast.error('Informe o e-mail usado no cadastro para receber o link.');
+  const handleOpenForgotPassword = () => {
+    setResetEmail(email);
+    setDialogOpen(true);
+  };
+
+  const handleSendResetLink = async () => {
+    if (!resetEmail) {
+      toast.error('Informe o e-mail cadastrado para receber o link.');
       return;
     }
 
     setResetting(true);
     try {
-      const redirectTo = `${window.location.origin}/login`;
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      const { data: existingProfile, error: profileError } = await supabase
+        .from('perfis')
+        .select('id')
+        .eq('email', resetEmail)
+        .maybeSingle();
+
+      if (profileError) {
+        throw profileError;
+      }
+
+      if (!existingProfile) {
+        toast.error('E-mail não encontrado nos registros da corporação.');
+        return;
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
+        redirectTo: `${window.location.origin}/resetar-senha`,
+      });
 
       if (error) throw error;
 
-      toast.success('Enviamos um link para redefinir sua senha.');
+      toast.success('Link enviado! Verifique sua caixa de entrada.');
+      setDialogOpen(false);
     } catch (error: any) {
       toast.error(error.message || 'Erro ao solicitar redefinição de senha.');
     } finally {
@@ -128,7 +153,7 @@ const Login = () => {
             <GovButton
               type="button"
               isLoading={resetting}
-              onClick={handleForgotPassword}
+              onClick={handleOpenForgotPassword}
               className="w-full py-3 text-sm font-semibold uppercase tracking-[0.3em] bg-[#1B4332]/60 border border-[#D4A017]/60 text-[#D4A017] hover:bg-[#D4A017]/10 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4A017]"
             >
               Esqueci minha senha
@@ -136,6 +161,15 @@ const Login = () => {
           </form>
         </div>
       </div>
+
+      <ForgotPasswordDialog
+        open={isDialogOpen}
+        onOpenChange={setDialogOpen}
+        email={resetEmail}
+        onEmailChange={setResetEmail}
+        onSubmit={handleSendResetLink}
+        isSubmitting={resetting}
+      />
     </div>
   );
 };
