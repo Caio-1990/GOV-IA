@@ -11,9 +11,7 @@ import { ptBR } from 'date-fns/locale';
 import { toast } from 'sonner';
 
 const parseLogDetails = (details?: string) => {
-  if (!details) {
-    return null;
-  }
+  if (!details) return null;
 
   const tryParse = (value: string) => {
     try {
@@ -24,31 +22,23 @@ const parseLogDetails = (details?: string) => {
   };
 
   const normalized = details.trim();
-  let parsedValue: unknown = tryParse(normalized);
+  let parsed: unknown = tryParse(normalized);
 
-  if (typeof parsedValue === 'string') {
-    parsedValue = tryParse(parsedValue) ?? parsedValue;
+  if (typeof parsed === 'string') {
+    parsed = tryParse(parsed) ?? parsed;
   }
 
-  if (typeof parsedValue === 'object' && parsedValue !== null) {
-    if (typeof (parsedValue as Record<string, unknown>).mensagem === 'string') {
-      return (parsedValue as Record<string, string>).mensagem;
-    }
-
-    const values = Object.values(parsedValue as Record<string, unknown>)
-      .filter((value) => typeof value === 'string')
+  if (typeof parsed === 'object' && parsed !== null) {
+    const obj = parsed as Record<string, any>;
+    if (typeof obj.mensagem === 'string') return obj.mensagem;
+    const values = Object.values(obj)
+      .filter((v) => typeof v === 'string')
       .join(' • ')
       .trim();
-
-    if (values) {
-      return values;
-    }
+    if (values) return values;
   }
 
-  if (typeof parsedValue === 'string') {
-    return parsedValue;
-  }
-
+  if (typeof parsed === 'string') return parsed;
   return normalized;
 };
 
@@ -69,132 +59,96 @@ const Dashboard = () => {
     }
   }, [profile?.id]);
 
-  const tryFetchLogsVariants = async (userId: string) => {
-    // Try without schema, then gov_ai, then public
-    const variants: Array<string | null> = [null, 'gov_ai', 'public'];
+  const fetchAuditLogs = async (userId: string) => {
+    try {
+      const { data, error } = await (supabase as any)
+        .schema('gov_ai')
+        .from('logs_auditoria')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(10);
 
-    for (const schema of variants) {
-      try {
-        const client = schema ? (supabase as any).schema(schema) : supabase;
-        const { data, error } = await client
-          .from('logs_auditoria')
-          .select('*')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: false })
-          .limit(10);
-
-        if (error) {
-          // try next variant
-          console.warn(`logs_auditoria query failed on ${schema ?? 'default'}:`, error);
-          continue;
+      if (error) {
+        // Silent handling when table not found (PGRST205)
+        const message = String(error?.message || error);
+        if (error?.code === 'PGRST205' || message.includes('PGRST205') || /not found/i.test(message)) {
+          return [];
         }
 
-        // If we get here, return whatever data (could be empty array)
-        return data ?? [];
-      } catch (err) {
-        console.warn(`Exception querying logs_auditoria on ${schema ?? 'default'}:`, err);
-        continue;
+        // For other errors, log and return empty array
+        console.error('Erro buscando logs_auditoria:', error);
+        return [];
       }
-    }
 
-    return [];
+      return data ?? [];
+    } catch (err) {
+      // Any unexpected exception — do not throw, return empty logs
+      console.error('Exception buscando logs_auditoria:', err);
+      return [];
+    }
   };
 
   const fetchDashboardData = async (userId: string) => {
     setLoading(true);
 
-    // 1) Fetch recent conversations (used also to compute tokens)
-    let conversationIds: string[] = [];
     try {
-      const { data: conversas, error: conversasError } = await (supabase as any)
+      // Read all main stats exclusively from the view in gov_ai
+      const { data: consumoData, error: consumoError } = await (supabase as any)
         .schema('gov_ai')
-        .from('conversas')
-        .select('id, titulo, created_at, assistente_id, assistentes ( nome )')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(5);
+        .from('vw_consumo_usuarios')
+        .select('*')
+        .eq('id', userId)
+        .single();
 
-      if (conversasError) {
-        console.warn('Erro ao buscar conversas:', conversasError);
-        setRecentActivity([]);
+      if (consumoError) {
+        console.error('Erro ao buscar vw_consumo_usuarios:', consumoError);
+        // If the view isn't available or returns an error, fall back to zeros
+        setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
+      } else if (consumoData) {
+        setStats({
+          totalConversas: Number(consumoData.total_conversas || 0),
+          totalMensagens: Number(consumoData.total_mensagens || 0),
+          totalTokens: Number(consumoData.total_tokens || 0),
+        });
       } else {
-        setRecentActivity(conversas || []);
-        conversationIds = (conversas || []).map((c: any) => c.id).filter(Boolean);
-        // update totalConversas from conversas length if vw not available
-        setStats((prev) => ({ ...prev, totalConversas: Math.max(prev.totalConversas, (conversas || []).length) }));
+        setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
       }
-    } catch (err) {
-      console.error('Exception fetching conversas:', err);
-      setRecentActivity([]);
-    }
 
-    // 2) Compute tokens by summing mensagens.tokens_total for these conversa_ids
-    try {
-      if (conversationIds.length > 0) {
-        // PostgREST supports aggregate functions like sum(...)
-        const { data: sumData, error: sumError } = await (supabase as any)
+      // Recent conversations - read normally from gov_ai.conversas for display
+      try {
+        const { data: conversas, error: conversasError } = await (supabase as any)
           .schema('gov_ai')
-          .from('mensagens')
-          .select('sum(tokens_total)')
-          .in('conversa_id', conversationIds)
-          .single();
+          .from('conversas')
+          .select('id, titulo, created_at, assistente_id, assistentes ( nome )')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(5);
 
-        if (sumError) {
-          console.warn('Erro ao agregar tokens em mensagens:', sumError);
-        } else if (sumData) {
-          // The returned object has a single key with the aggregate result
-          const firstVal = sumData[Object.keys(sumData)[0]];
-          const parsed = Number(firstVal ?? 0);
-          setStats((prev) => ({ ...prev, totalTokens: Number.isFinite(parsed) ? parsed : 0 }));
+        if (conversasError) {
+          console.error('Erro ao buscar conversas:', conversasError);
+          setRecentActivity([]);
         } else {
-          setStats((prev) => ({ ...prev, totalTokens: 0 }));
+          setRecentActivity(conversas || []);
         }
-      } else {
-        // No conversations yet — tokens = 0
-        setStats((prev) => ({ ...prev, totalTokens: 0 }));
+      } catch (err) {
+        console.error('Exception buscando conversas:', err);
+        setRecentActivity([]);
       }
-    } catch (err) {
-      console.warn('Exception computing tokens:', err);
-      setStats((prev) => ({ ...prev, totalTokens: 0 }));
-    }
 
-    // 3) Attempt to populate messages count (simple best-effort)
-    try {
-      // Count mensagens for these conversations
-      if (conversationIds.length > 0) {
-        const { data: msgCountData, error: msgCountError } = await (supabase as any)
-          .schema('gov_ai')
-          .from('mensagens')
-          .select('id', { count: 'exact', head: false })
-          .in('conversa_id', conversationIds);
-
-        if (!msgCountError && Array.isArray(msgCountData)) {
-          // Supabase returns array of rows; we have limited to these conversa_ids, so sum lengths
-          setStats((prev) => ({ ...prev, totalMensagens: msgCountData.length }));
-        } else if (msgCountError) {
-          console.warn('Erro ao contar mensagens:', msgCountError);
-        }
-      } else {
-        setStats((prev) => ({ ...prev, totalMensagens: 0 }));
-      }
-    } catch (err) {
-      console.warn('Exception counting messages:', err);
-      setStats((prev) => ({ ...prev, totalMensagens: 0 }));
-    }
-
-    // 4) Fetch audit logs by trying multiple variants (default/gov_ai/public)
-    try {
-      const logs = await tryFetchLogsVariants(userId);
-      if (!logs || logs.length === 0) {
-        console.info('Nenhum log de auditoria encontrado para o usuário.');
-      }
+      // Logs: use fetchAuditLogs which silently returns [] for table-not-found
+      const logs = await fetchAuditLogs(userId);
       setAuditLogs(logs || []);
     } catch (err) {
-      console.error('Erro ao buscar logs de auditoria:', err);
+      console.error('Erro ao carregar dashboard:', err);
+      toast.error('Não foi possível carregar todos os dados do dashboard.');
+      // ensure UI still renders
+      setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
+      setRecentActivity([]);
       setAuditLogs([]);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   const formatDateTime = (value?: string) => {
@@ -257,9 +211,7 @@ const Dashboard = () => {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-bold text-[#F8F9FA] truncate">{conv.titulo || 'Nova Conversa'}</p>
-                          <p className="text-xs text-[#F8F9FA]/40">
-                            {formatDateTime(conv.created_at)} • {conv.assistentes?.nome}
-                          </p>
+                          <p className="text-xs text-[#F8F9FA]/40">{formatDateTime(conv.created_at)} • {conv.assistentes?.nome}</p>
                         </div>
                       </div>
                     ))
@@ -275,15 +227,10 @@ const Dashboard = () => {
                     auditLogs.map((log) => {
                       const logMessage = parseLogDetails(log.detalhes);
                       return (
-                        <div
-                          key={log.id}
-                          className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10 last:border-none"
-                        >
+                        <div key={log.id} className="flex items-center justify-between p-3 border-b border-[#2D6A4F]/10 last:border-none">
                           <div className="flex-1 flex flex-col gap-1">
                             <div className="flex items-center gap-2">
-                              <span className="text-xs text-[#F8F9FA] font-bold uppercase tracking-wider">
-                                {(log.acao ?? '').replace(/_/g, ' ')}
-                              </span>
+                              <span className="text-xs text-[#F8F9FA] font-bold uppercase tracking-wider">{(log.acao ?? '').replace(/_/g, ' ')}</span>
                               {log.modelo && (
                                 <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#D4A017]/10 text-[#D4A017] text-[9px] font-bold">
                                   <Cpu className="w-2 h-2" />
@@ -291,10 +238,7 @@ const Dashboard = () => {
                                 </span>
                               )}
                             </div>
-                            <p className="text-[10px] text-[#F8F9FA]/40 truncate max-w-[280px]">
-                              {log.tokens_utilizados ? `${log.tokens_utilizados} tokens • ` : ''}
-                              {logMessage ?? log.detalhes ?? 'Detalhes indisponíveis'}
-                            </p>
+                            <p className="text-[10px] text-[#F8F9FA]/40 truncate max-w-[280px]">{log.tokens_utilizados ? `${log.tokens_utilizados} tokens • ` : ''}{logMessage ?? log.detalhes ?? 'Detalhes indisponíveis'}</p>
                           </div>
                           <span className="text-[10px] font-mono text-[#D4A017] whitespace-nowrap">{formatLogTime(log.created_at)}</span>
                         </div>
