@@ -36,23 +36,32 @@ const Dashboard = () => {
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
-      // 1. Buscar estatísticas da view de consumo
+      // 1. Buscar estatísticas básicas da view
       const { data: consumoData } = await supabase
         .from('vw_consumo_usuarios')
         .select('*')
         .eq('id', profile?.id)
         .single();
 
+      // 2. Buscar soma direta de tokens da tabela mensagens para garantir precisão
+      // Filtramos mensagens que pertencem às conversas do usuário logado
+      const { data: mensagensTokens } = await supabase
+        .from('mensagens')
+        .select('tokens_total, conversas!inner(user_id)')
+        .eq('conversas.user_id', profile?.id);
+
+      const totalTokensCalculado = mensagensTokens?.reduce((acc, msg) => acc + (Number(msg.tokens_total) || 0), 0) || 0;
+
       if (consumoData) {
         setStats({
           totalConversas: Number(consumoData.total_conversas || 0),
           totalMensagens: Number(consumoData.total_mensagens || 0),
-          totalTokens: Number(consumoData.total_tokens || 0),
+          totalTokens: totalTokensCalculado, // Usando o valor calculado diretamente
           custoEstimado: Number(consumoData.custo_estimado_usd || 0)
         });
       }
 
-      // 2. Buscar conversas recentes
+      // 3. Buscar conversas recentes
       const { data: conversas } = await supabase
         .from('conversas')
         .select('*, assistentes(nome)')
@@ -62,7 +71,7 @@ const Dashboard = () => {
       
       setRecentActivity(conversas || []);
 
-      // 3. Buscar logs de auditoria
+      // 4. Buscar logs de auditoria
       const { data: logs } = await supabase
         .from('logs_auditoria')
         .select('*')
@@ -99,7 +108,7 @@ const Dashboard = () => {
           </GovCard>
           <GovCard title="Tokens Processados" icon={<Zap className="w-5 h-5" />}>
             <span className="text-4xl font-bold text-[#F8F9FA]">{stats.totalTokens.toLocaleString()}</span>
-            <p className="text-xs text-[#F8F9FA]/40 mt-2">Volume de dados</p>
+            <p className="text-xs text-[#F8F9FA]/40 mt-2">Soma de tokens_total</p>
           </GovCard>
           <GovCard title="Custo Estimado (USD)" icon={<FileText className="w-5 h-5" />}>
             <span className="text-4xl font-bold text-[#F8F9FA]">${stats.custoEstimado.toFixed(4)}</span>
