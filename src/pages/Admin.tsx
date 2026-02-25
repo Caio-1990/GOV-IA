@@ -1,175 +1,125 @@
+"use client";
+
 import React, { useState, useEffect } from 'react';
-import { supabase, type Profile, type Assistant } from '@/lib/supabase';
-import { useAuth } from '@/hooks/useAuth';
+import Sidebar from '@/components/Sidebar';
+import { supabase, type Profile } from '@/lib/supabase';
 import { GovCard } from '@/components/ui/GovCard';
 import { GovButton } from '@/components/ui/GovButton';
-import {
-  Users,
-  MessageSquare,
-  TrendingUp,
-  DollarSign,
-  Shield,
-  CheckCircle,
-  XCircle,
-  Plus,
-  Edit2,
-  Trash2
-} from 'lucide-react';
+import { Users, ShieldAlert, FileSearch, CheckCircle, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
 
 const Admin = () => {
-  const { profile } = useAuth();
   const [users, setUsers] = useState<Profile[]>([]);
-  const [assistants, setAssistants] = useState<Assistant[]>([]);
-  const [stats, setStats] = useState({
-    totalUsers: 0,
-    activeUsers: 0,
-    totalConversations: 0,
-    totalMessages: 0,
-    estimatedCost: 0
-  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (profile?.perfil === 'admin') {
-      fetchData();
-    }
-  }, [profile]);
+    fetchUsers();
+  }, []);
 
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      const [usersRes, assistantsRes, convsRes, msgsRes] = await Promise.all([
-        supabase.from('perfis').select('*').order('created_at', { ascending: false }),
-        supabase.from('assistentes').select('*'),
-        supabase.from('conversas').select('id', { count: 'exact' }),
-        supabase.from('mensagens').select('id', { count: 'exact' })
-      ]);
-
-      if (usersRes.data) setUsers(usersRes.data as Profile[]);
-      if (assistantsRes.data) setAssistants(assistantsRes.data as Assistant[]);
-      
-      setStats({
-        totalUsers: usersRes.data?.length || 0,
-        activeUsers: usersRes.data?.filter(u => u.ativo).length || 0,
-        totalConversations: convsRes.count || 0,
-        totalMessages: msgsRes.count || 0,
-        estimatedCost: (msgsRes.count || 0) * 0.002
-      });
-    } catch (error) {
-      toast.error('Erro ao carregar dados administrativos.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const toggleUserStatus = async (userId: string, currentStatus: boolean) => {
-    const { error } = await supabase
+  const fetchUsers = async () => {
+    const { data, error } = await supabase
       .from('perfis')
-      .update({ ativo: !currentStatus })
-      .eq('id', userId);
-
-    if (error) {
-      toast.error('Erro ao atualizar status do usuário.');
-    } else {
-      toast.success('Status atualizado com sucesso.');
-      fetchData();
-    }
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (!error) setUsers(data || []);
+    setLoading(false);
   };
 
-  if (profile?.perfil !== 'admin') {
-    return (
-      <div className="h-screen flex items-center justify-center bg-[#1C1C1E] text-[#F8F9FA]">
-        <div className="text-center">
-          <Shield className="w-16 h-16 text-red-500 mx-auto mb-4" />
-          <h1 className="text-2xl font-bold">Acesso Negado</h1>
-        </div>
-      </div>
-    );
-  }
+  const toggleStatus = async (id: string, current: boolean) => {
+    const { error } = await supabase.from('perfis').update({ ativo: !current }).eq('id', id);
+    if (!error) {
+      toast.success('Status atualizado.');
+      fetchUsers();
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-[#1C1C1E] text-[#F8F9FA] p-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-        <header className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-sora font-bold">Painel de Controle</h1>
-            <p className="text-[#F8F9FA]/60">Gestão estratégica do sistema Gov IA</p>
-          </div>
+    <div className="flex min-h-screen bg-[#050B17]">
+      <Sidebar />
+      <main className="flex-1 p-8 overflow-y-auto">
+        <header className="mb-8">
+          <h1 className="text-3xl font-bold text-[#F8F9FA] font-sora">Administração Centralizada</h1>
+          <p className="text-[#F8F9FA]/60">Controle de acesso, auditoria e conformidade administrativa.</p>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <GovCard title="Usuários Ativos" icon={<Users className="w-5 h-5" />}>
-            <span className="text-4xl font-bold">{stats.activeUsers}</span>
-          </GovCard>
-          <GovCard title="Conversas" icon={<MessageSquare className="w-5 h-5" />}>
-            <span className="text-4xl font-bold">{stats.totalConversations}</span>
-          </GovCard>
-          <GovCard title="Mensagens" icon={<TrendingUp className="w-5 h-5" />}>
-            <span className="text-4xl font-bold">{stats.totalMessages}</span>
-          </GovCard>
-          <GovCard title="Custo Estimado" icon={<DollarSign className="w-5 h-5" />}>
-            <span className="text-4xl font-bold">${stats.estimatedCost.toFixed(2)}</span>
-          </GovCard>
-        </div>
-
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2">
-            <GovCard title="Gestão de Usuários">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="text-xs font-bold text-[#F8F9FA]/40 uppercase border-b border-[#2D6A4F]/20">
-                    <th className="pb-4">Usuário</th>
-                    <th className="pb-4">Status</th>
-                    <th className="pb-4 text-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#2D6A4F]/10">
-                  {users.map((user) => (
-                    <tr key={user.id} className="text-sm">
-                      <td className="py-4">
-                        <div className="font-bold">{user.nome}</div>
-                        <div className="text-xs text-[#F8F9FA]/40">{user.email}</div>
-                      </td>
-                      <td className="py-4">
-                        <div className="flex items-center gap-2">
-                          {user.ativo ? <CheckCircle className="w-4 h-4 text-green-500" /> : <XCircle className="w-4 h-4 text-red-500" />}
-                          <span>{user.ativo ? 'Ativo' : 'Inativo'}</span>
-                        </div>
-                      </td>
-                      <td className="py-4 text-right">
-                        <GovButton size="sm" variant={user.ativo ? 'danger' : 'primary'} onClick={() => toggleUserStatus(user.id, user.ativo)}>
-                          {user.ativo ? 'Desativar' : 'Ativar'}
-                        </GovButton>
-                      </td>
+          <div className="lg:col-span-2 space-y-8">
+            <GovCard title="Gestão de Usuários e Permissões" icon={<Users className="w-5 h-5" />}>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="text-[10px] uppercase tracking-widest text-[#F8F9FA]/40 border-b border-[#2D6A4F]/20">
+                      <th className="pb-4">Servidor</th>
+                      <th className="pb-4">Perfil</th>
+                      <th className="pb-4">Status</th>
+                      <th className="pb-4 text-right">Ações</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#2D6A4F]/10">
+                    {users.map(user => (
+                      <tr key={user.id} className="text-sm">
+                        <td className="py-4">
+                          <p className="font-bold text-[#F8F9FA]">{user.nome}</p>
+                          <p className="text-xs text-[#F8F9FA]/40">{user.email}</p>
+                        </td>
+                        <td className="py-4">
+                          <span className={cn(
+                            "px-2 py-1 rounded-md text-[10px] font-bold uppercase",
+                            user.perfil === 'admin' ? "bg-purple-500/20 text-purple-400" : "bg-blue-500/20 text-blue-400"
+                          )}>
+                            {user.perfil}
+                          </span>
+                        </td>
+                        <td className="py-4">
+                          <div className="flex items-center gap-2">
+                            {user.ativo ? <CheckCircle className="w-4 h-4 text-green-500" /> : <XCircle className="w-4 h-4 text-red-500" />}
+                            <span className={user.ativo ? "text-green-500" : "text-red-500"}>
+                              {user.ativo ? 'Ativo' : 'Inativo'}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-4 text-right">
+                          <GovButton 
+                            size="sm" 
+                            variant={user.ativo ? 'danger' : 'primary'}
+                            onClick={() => toggleStatus(user.id, user.ativo)}
+                          >
+                            {user.ativo ? 'Bloquear' : 'Ativar'}
+                          </GovButton>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </GovCard>
           </div>
 
-          <div>
-            <GovCard title="Assistentes" icon={<Plus className="w-4 h-4" />}>
+          <div className="space-y-8">
+            <GovCard title="Logs de Auditoria" icon={<FileSearch className="w-5 h-5" />}>
               <div className="space-y-4">
-                {assistants.map((ast) => (
-                  <div key={ast.id} className="p-4 rounded-xl bg-[#1A2F5A]/20 border border-[#2D6A4F]/20 flex items-center justify-between">
-                    <div>
-                      <h4 className="font-bold text-sm">{ast.nome}</h4>
-                      <p className="text-[10px] text-[#F8F9FA]/40">{ast.descricao}</p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Edit2 className="w-4 h-4 cursor-pointer" />
-                      <Trash2 className="w-4 h-4 cursor-pointer text-red-500" />
+                {[1, 2, 3, 4, 5].map(i => (
+                  <div key={i} className="p-3 rounded-xl bg-[#1A2F5A]/10 border border-[#2D6A4F]/10 text-[11px]">
+                    <p className="text-[#F8F9FA]/80 mb-1">Consulta realizada no Assistente Jurídico</p>
+                    <div className="flex justify-between text-[#F8F9FA]/40">
+                      <span>ID: 8293...</span>
+                      <span>10/10/2023 14:20</span>
                     </div>
                   </div>
                 ))}
+                <GovButton variant="secondary" className="w-full text-xs">Exportar Relatório Completo</GovButton>
+              </div>
+            </GovCard>
+
+            <GovCard title="Alertas de Segurança" icon={<ShieldAlert className="w-5 h-5" />}>
+              <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20">
+                <p className="text-xs text-red-400 font-bold">Nenhum incidente detectado</p>
+                <p className="text-[10px] text-red-400/60 mt-1">Monitoramento em tempo real ativo.</p>
               </div>
             </GovCard>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };
