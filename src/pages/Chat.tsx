@@ -20,6 +20,40 @@ const MODEL_OPTIONS = [
   { value: 'claude', label: 'Claude' },
 ];
 
+// Helper utilities for deduplication and sorting
+const normalizeContent = (s?: string) =>
+  String(s ?? '').replace(/\s+/g, ' ').trim();
+
+const messageFingerprint = (m: Partial<Message>) =>
+  `${m.role ?? ''}::${normalizeContent(m.conteudo)}`;
+
+const dedupeAndSortMessages = (messages: Message[]) => {
+  const map = new Map<string, Message>();
+
+  for (const m of messages) {
+    const key = messageFingerprint(m);
+    if (!map.has(key)) {
+      map.set(key, m);
+    } else {
+      // If multiple messages have same fingerprint, keep the earliest created_at
+      const existing = map.get(key)!;
+      const existingTime = new Date(existing.created_at || 0).getTime();
+      const mTime = new Date(m.created_at || 0).getTime();
+      if (mTime < existingTime) {
+        map.set(key, m);
+      }
+    }
+  }
+
+  const uniques = Array.from(map.values());
+  uniques.sort((a, b) => {
+    const ta = new Date(a.created_at || 0).getTime();
+    const tb = new Date(b.created_at || 0).getTime();
+    return ta - tb;
+  });
+  return uniques;
+};
+
 const Chat = () => {
   const { assistantId } = useParams();
   const location = useLocation();
@@ -104,7 +138,13 @@ const Chat = () => {
         .order('created_at', { ascending: true });
 
       if (!error) {
-        setMessages(data ?? []);
+        const incoming: Message[] = data ?? [];
+        // Merge server messages with existing local ones, preferring unique fingerprints
+        setMessages((prev) => {
+          // Combine existing and incoming; keep unique by fingerprint and sort
+          const combined = [...prev, ...incoming];
+          return dedupeAndSortMessages(combined);
+        });
       }
     },
     [],
@@ -215,16 +255,17 @@ const Chat = () => {
     setMessages((prev) => {
       if (prev.some((m) => m.id === newMsgId)) return prev;
 
-      return [
-        ...prev,
-        {
-          id: newMsgId,
-          role: 'user',
-          conteudo: userMessage,
-          created_at: inserted?.created_at ?? new Date().toISOString(),
-          conversa_id: conversationId!,
-        },
-      ];
+      const optimistic: Message = {
+        id: newMsgId,
+        role: 'user',
+        conteudo: userMessage,
+        created_at: inserted?.created_at ?? new Date().toISOString(),
+        conversa_id: conversationId!,
+      };
+
+      // Merge optimistic with prev and dedupe by fingerprint
+      const merged = dedupeAndSortMessages([...prev, optimistic]);
+      return merged;
     });
 
     setIsTyping(true);
@@ -260,6 +301,7 @@ const Chat = () => {
           });
 
           if (response.ok) {
+            // Atualiza mensagens a partir do servidor (será deduplicado na fetchMessages)
             fetchMessages(conversationId);
           }
         } catch (err) {
