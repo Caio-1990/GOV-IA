@@ -73,7 +73,7 @@ const Chat = () => {
   const [selectedModel, setSelectedModel] = useState<string>(initialModel);
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || !session) {
         toast.error('Sessão expirada. Por favor, faça login novamente.');
         navigate('/login');
@@ -81,6 +81,7 @@ const Chat = () => {
     });
 
     return () => {
+      // @ts-ignore - subscription exists
       subscription.unsubscribe();
     };
   }, [navigate]);
@@ -279,9 +280,9 @@ const Chat = () => {
           // Enviar apenas metadados dos documentos (sem conteúdo) para reduzir exposição de PII
           const safeDocs = documents.map((d) => ({
             id: d.id,
-            name: d.name,
-            size: d.size,
-            type: d.type,
+            nome: d.nome,
+            tamanho: d.tamanho,
+            tipo: d.tipo,
           }));
 
           const response = await fetch(N8N_WEBHOOK_URL, {

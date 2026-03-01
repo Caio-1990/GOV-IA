@@ -7,10 +7,10 @@ import { Download, Upload, FileText, Trash2 } from "lucide-react";
 
 export type UploadedDocument = {
   id: string;
-  name: string;
-  size: number;
-  type: string;
-  content: string;
+  nome: string;
+  tipo: string;
+  tamanho: number;
+  base64: string;
 };
 
 interface DocumentManagerProps {
@@ -24,20 +24,46 @@ interface DocumentManagerProps {
   className?: string;
 }
 
-const readFileAsDataUrl = (file: File): Promise<UploadedDocument> =>
-  new Promise((resolve) => {
+const ACCEPTED_EXTENSIONS = [
+  ".pdf",
+  ".doc",
+  ".docx",
+  ".txt",
+  ".xls",
+  ".xlsx",
+  ".png",
+  ".jpg",
+  ".jpeg",
+];
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+
+const converterParaBase64 = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
-      resolve({
-        id: crypto.randomUUID(),
-        name: file.name,
-        size: file.size,
-        type: file.type || "application/octet-stream",
-        content: typeof reader.result === "string" ? reader.result : "",
-      });
-    };
     reader.readAsDataURL(file);
+    reader.onload = () => {
+      const resultado = reader.result as string;
+      // Remove o prefixo data:...;base64,
+      resolve(resultado.split(",")[1]);
+    };
+    reader.onerror = reject;
   });
+};
+
+const validaArquivo = (file: File): boolean => {
+  const lowerName = file.name.toLowerCase();
+  const ext = lowerName.slice(lowerName.lastIndexOf("."));
+  if (!ACCEPTED_EXTENSIONS.includes(ext)) {
+    console.warn(`Arquivo ignorado (tipo não permitido): ${file.name}`);
+    return false;
+  }
+  if (file.size > MAX_FILE_SIZE) {
+    console.warn(`Arquivo ignorado (tamanho excede 10MB): ${file.name}`);
+    return false;
+  }
+  return true;
+};
 
 const DocumentManager = ({
   assistantName,
@@ -62,11 +88,25 @@ const DocumentManager = ({
         return;
       }
 
-      const processed = await Promise.all(
-        Array.from(files).map((file) => readFileAsDataUrl(file)),
+      const allowed = Array.from(files).filter((f) => validaArquivo(f));
+
+      const processed: UploadedDocument[] = await Promise.all(
+        allowed.map(async (file) => {
+          const base64 = await converterParaBase64(file);
+          return {
+            id: crypto.randomUUID(),
+            nome: file.name,
+            tipo: file.type || "application/octet-stream",
+            tamanho: file.size,
+            base64,
+          } as UploadedDocument;
+        }),
       );
 
-      onUploadFiles(processed);
+      if (processed.length > 0) {
+        onUploadFiles(processed);
+      }
+
       event.target.value = "";
     },
     [onUploadFiles],
@@ -119,7 +159,7 @@ const DocumentManager = ({
               </p>
             </div>
           </div>
-          <p className="text-[11px] text-[#F8F9FA]/60">Max 20 MB por upload</p>
+          <p className="text-[11px] text-[#F8F9FA]/60">Max 10 MB por arquivo</p>
         </div>
         <input
           ref={fileInputRef}
@@ -143,9 +183,9 @@ const DocumentManager = ({
                 <div className="flex items-center gap-3">
                   <FileText className="h-5 w-5 text-[#D4A017]" />
                   <div>
-                    <p className="text-sm font-semibold text-[#F8F9FA]">{file.name}</p>
+                    <p className="text-sm font-semibold text-[#F8F9FA]">{file.nome}</p>
                     <p className="text-[11px] text-[#F8F9FA]/50">
-                      {(file.size / 1024).toFixed(2)} KB · {file.type || "formato desconhecido"}
+                      {(file.tamanho / 1024).toFixed(2)} KB · {file.tipo || "formato desconhecido"}
                     </p>
                   </div>
                 </div>
@@ -153,7 +193,7 @@ const DocumentManager = ({
                   type="button"
                   onClick={() => onRemoveFile(file.id)}
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1B4332]/60 text-[#F8F9FA]/70 transition hover:bg-[#D4A017]/20 hover:text-[#D4A017]"
-                  aria-label={`Remover ${file.name}`}
+                  aria-label={`Remover ${file.nome}`}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
