@@ -35,9 +35,21 @@ const Chat = () => {
   const [documents, setDocuments] = useState<UploadedDocument[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Read model from navigation state (if present), fallback to 'gpt'
   const initialModel = (location.state as any)?.model ?? 'gpt';
   const [selectedModel, setSelectedModel] = useState<string>(initialModel);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || !session) {
+        toast.error('Sessão expirada. Por favor, faça login novamente.');
+        navigate('/login');
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [navigate]);
 
   useEffect(() => {
     if (assistantId) {
@@ -45,14 +57,13 @@ const Chat = () => {
     }
   }, [assistantId]);
 
-  // If user lands here with different state later, keep selectedModel updated only on first mount
   useEffect(() => {
     setSelectedModel(initialModel);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assistantId]);
 
   const fetchAssistant = async () => {
     const { data, error } = await supabase
+      .schema('gov_ai')
       .from('assistentes')
       .select('*')
       .eq('id', assistantId)
@@ -69,6 +80,7 @@ const Chat = () => {
     }
 
     const { data, error } = await supabase
+      .schema('gov_ai')
       .from('conversas')
       .select('*')
       .eq('assistente_id', assistantId)
@@ -85,6 +97,7 @@ const Chat = () => {
   const fetchMessages = useCallback(
     async (conversationId: string) => {
       const { data, error } = await supabase
+        .schema('gov_ai')
         .from('mensagens')
         .select('*')
         .eq('conversa_id', conversationId)
@@ -127,6 +140,7 @@ const Chat = () => {
 
     if (!conversationId) {
       const { data, error } = await supabase
+        .schema('gov_ai')
         .from('conversas')
         .insert({
           user_id: profile?.id,
@@ -146,7 +160,7 @@ const Chat = () => {
       setActiveConversation(conversationId);
       fetchConversations();
 
-      await (supabase as any).schema('gov_ai').from('logs_auditoria').insert({
+      await supabase.schema('gov_ai').from('logs_auditoria').insert({
         user_id: profile?.id,
         acao: 'conversa_iniciada',
         assistente_id: assistant.id,
@@ -155,24 +169,30 @@ const Chat = () => {
       });
     }
 
-    // Use RPC insert_mensagem to avoid RLS 403 on direct inserts
-    const { data: rpcData, error: rpcError } = await supabase.rpc('insert_mensagem', {
-      p_conversa_id: conversationId,
-      p_role: 'user',
-      p_conteudo: userMessage,
-    });
+    const { data: rpcData, error: rpcError } = await supabase
+      .schema('gov_ai')
+      .rpc('insert_mensagem', {
+        p_conversa_id: conversationId,
+        p_role: 'user',
+        p_conteudo: userMessage,
+      });
 
     if (rpcError) {
       console.error('RPC insert_mensagem error:', rpcError);
+
+      if (rpcError.message.includes('Refresh Token')) {
+        toast.error('Sua sessão expirou. Faça login novamente.');
+        navigate('/login');
+        return;
+      }
+
       toast.error('Erro ao enviar mensagem.');
       setIsSending(false);
       return;
     }
 
-    // Normalize RPC return: it may be an array or single object
     const inserted = Array.isArray(rpcData) ? rpcData[0] : rpcData;
 
-    // Append temporary (or returned) message into UI
     setMessages((prev) => [
       ...prev,
       {
@@ -194,9 +214,10 @@ const Chat = () => {
           body: JSON.stringify({
             conversa_id: conversationId,
             assistente_id: assistant.id,
+            user_id: profile?.id,
             mensagem: userMessage,
             documentos: documents,
-            modelo: selectedModel, // <-- include model selection
+            modelo: selectedModel,
           }),
         });
 
