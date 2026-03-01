@@ -371,6 +371,7 @@ const Chat = () => {
       }));
 
       if (N8N_WEBHOOK_URL) {
+        // Notify webhook (fire-and-forget) and schedule immediate/short delayed fetches
         fetch(N8N_WEBHOOK_URL, {
           method: 'POST',
           headers: {
@@ -388,6 +389,16 @@ const Chat = () => {
         }).catch(() => {
           // non-blocking
         });
+
+        // Force-fetch messages to pick up assistant reply (short polling)
+        // Immediate, and two delayed attempts to cover small processing latency on n8n/backend
+        try {
+          fetchMessages(conversationId!);
+          setTimeout(() => fetchMessages(conversationId!), 500);
+          setTimeout(() => fetchMessages(conversationId!), 2000);
+        } catch {
+          // ignore fetch errors here
+        }
       }
     } catch {
       // ignore
