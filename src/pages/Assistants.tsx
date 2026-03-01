@@ -8,10 +8,17 @@ import { GovButton } from '@/components/ui/GovButton';
 import { Bot, Search, Star, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 
+const MODEL_OPTIONS = [
+  { value: 'gpt', label: 'Gpt' },
+  { value: 'gemini', label: 'Gemini' },
+  { value: 'claude', label: 'Claude' },
+];
+
 const Assistants = () => {
   const [assistants, setAssistants] = useState<Assistant[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [modelMap, setModelMap] = useState<Record<string, string>>({});
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -29,6 +36,12 @@ const Assistants = () => {
       toast.error('Erro ao carregar assistentes.');
     } else {
       setAssistants(data || []);
+      // Initialize default model selection for each assistant
+      const map: Record<string, string> = {};
+      (data || []).forEach((a: Assistant) => {
+        map[a.id] = map[a.id] ?? 'gpt';
+      });
+      setModelMap((prev) => ({ ...map, ...prev }));
     }
     setLoading(false);
   };
@@ -37,6 +50,10 @@ const Assistants = () => {
     a.nome.toLowerCase().includes(search.toLowerCase()) || 
     a.descricao.toLowerCase().includes(search.toLowerCase())
   );
+
+  const handleModelChange = (assistantId: string, value: string) => {
+    setModelMap((prev) => ({ ...prev, [assistantId]: value }));
+  };
 
   return (
     <div className="flex min-h-screen bg-[#050B17]">
@@ -81,12 +98,25 @@ const Assistants = () => {
                 </div>
 
                 <h3 className="text-xl font-bold text-[#F8F9FA] mb-2">{assistant.nome}</h3>
-                <p className="text-sm text-[#F8F9FA]/60 mb-8 line-clamp-3 min-h-[60px]">
+                <p className="text-sm text-[#F8F9FA]/60 mb-4 line-clamp-3 min-h-[60px]">
                   {assistant.descricao}
                 </p>
 
+                <div className="flex items-center gap-3 mb-4">
+                  <label className="text-xs text-[#F8F9FA]/60">Modelo</label>
+                  <select
+                    value={modelMap[assistant.id] ?? 'gpt'}
+                    onChange={(e) => handleModelChange(assistant.id, e.target.value)}
+                    className="ml-2 bg-[#0B1221]/70 border border-[#2D6A4F]/30 text-[#F8F9FA] rounded-lg py-2 px-3 text-sm focus:outline-none"
+                  >
+                    {MODEL_OPTIONS.map((m) => (
+                      <option key={m.value} value={m.value}>{m.label}</option>
+                    ))}
+                  </select>
+                </div>
+
                 <GovButton 
-                  onClick={() => navigate(`/chat/${assistant.id}`)}
+                  onClick={() => navigate(`/chat/${assistant.id}`, { state: { model: modelMap[assistant.id] ?? 'gpt' } })}
                   className="w-full group/btn"
                 >
                   Iniciar Atendimento

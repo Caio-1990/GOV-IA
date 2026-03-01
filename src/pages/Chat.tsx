@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { supabase, type Assistant, type Conversation, type Message } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import Sidebar from '@/components/Sidebar';
@@ -14,8 +14,15 @@ import { cn } from '@/lib/utils';
 
 const N8N_WEBHOOK_URL = import.meta.env.VITE_N8N_WEBHOOK_URL;
 
+const MODEL_OPTIONS = [
+  { value: 'gpt', label: 'Gpt' },
+  { value: 'gemini', label: 'Gemini' },
+  { value: 'claude', label: 'Claude' },
+];
+
 const Chat = () => {
   const { assistantId } = useParams();
+  const location = useLocation();
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [assistant, setAssistant] = useState<Assistant | null>(null);
@@ -28,10 +35,20 @@ const Chat = () => {
   const [documents, setDocuments] = useState<UploadedDocument[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Read model from navigation state (if present), fallback to 'gpt'
+  const initialModel = (location.state as any)?.model ?? 'gpt';
+  const [selectedModel, setSelectedModel] = useState<string>(initialModel);
+
   useEffect(() => {
     if (assistantId) {
       fetchAssistant();
     }
+  }, [assistantId]);
+
+  // If user lands here with different state later, keep selectedModel updated only on first mount
+  useEffect(() => {
+    setSelectedModel(initialModel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assistantId]);
 
   const fetchAssistant = async () => {
@@ -173,6 +190,7 @@ const Chat = () => {
             assistente_id: assistant.id,
             mensagem: userMessage,
             documentos: documents,
+            modelo: selectedModel, // <-- include model selection
           }),
         });
 
@@ -230,13 +248,28 @@ const Chat = () => {
 
       <main className="flex-1 flex flex-col relative">
         <header className="p-6 border-b border-[#2D6A4F]/20 bg-[#0B1221]/30 backdrop-blur-md">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-[#1B4332] border border-[#D4A017]/30 flex items-center justify-center">
-              <Bot className="w-6 h-6 text-[#D4A017]" />
+          <div className="flex items-center gap-4 justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-[#1B4332] border border-[#D4A017]/30 flex items-center justify-center">
+                <Bot className="w-6 h-6 text-[#D4A017]" />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-[#F8F9FA]">{assistant?.nome}</h2>
+                <p className="text-xs text-[#F8F9FA]/60">{assistant?.descricao}</p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-xl font-bold text-[#F8F9FA]">{assistant?.nome}</h2>
-              <p className="text-xs text-[#F8F9FA]/60">{assistant?.descricao}</p>
+
+            <div className="flex items-center gap-3">
+              <label className="text-xs text-[#F8F9FA]/60">Modelo</label>
+              <select
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                className="ml-2 bg-[#0B1221]/70 border border-[#2D6A4F]/30 text-[#F8F9FA] rounded-lg py-2 px-3 text-sm focus:outline-none"
+              >
+                {MODEL_OPTIONS.map((m) => (
+                  <option key={m.value} value={m.value}>{m.label}</option>
+                ))}
+              </select>
             </div>
           </div>
         </header>
