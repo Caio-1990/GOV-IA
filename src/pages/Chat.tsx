@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
 const N8N_WEBHOOK_URL = import.meta.env.VITE_N8N_WEBHOOK_URL;
+const N8N_DOCUMENT_URL = import.meta.env.VITE_N8N_DOCUMENT_URL;
 
 const MODEL_OPTIONS = [
   { value: 'gpt', label: 'Gpt' },
@@ -171,9 +172,52 @@ const Chat = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // Upload a single document to the separate document webhook.
+  // Returns a result object (e.g. { url, id }) if successful, or null.
+  const uploadDocumentToN8N = async (doc: UploadedDocument, conversaId?: string) => {
+    if (!N8N_DOCUMENT_URL) return null;
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const accessToken = (session as any)?.access_token;
+
+      const payload = {
+        id: doc.id,
+        nome: doc.nome,
+        tipo: doc.tipo,
+        tamanho: doc.tamanho,
+        base64: doc.base64,
+        conversa_id: conversaId,
+        user_id: profile?.id,
+        assistente_id: assistant?.id,
+      };
+
+      const res = await fetch(N8N_DOCUMENT_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        console.warn('Documento não enviado (status):', res.status);
+        return null;
+      }
+
+      const json = await res.json();
+      return json;
+    } catch (err) {
+      console.error('Erro enviando documento ao N8N_DOCUMENT_URL:', err);
+      return null;
+    }
+  };
+
   const handleSendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!assistant || isSending || !input.trim()) {
+    if (!assistant || isSending || (!input.trim() && documents.length === 0)) {
+      // require either text or at least one document
       return;
     }
 
@@ -190,7 +234,7 @@ const Chat = () => {
         .insert({
           user_id: profile?.id,
           assistente_id: assistant.id,
-          titulo: userMessage.substring(0, 64),
+          titulo: userMessage.substring(0, 64) || `Sem título ${new Date().toISOString()}`,
         })
         .select()
         .single();
@@ -204,122 +248,153 @@ const Chat = () => {
       conversationId = data.id;
       setActiveConversation(conversationId);
       fetchConversations();
-
-      // Em vez de inserir diretamente em logs_auditoria, notificamos o n8n com o JWT no header.
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        const accessToken = (session as any)?.access_token;
-        const webhook = N8N_WEBHOOK_URL;
-        if (webhook) {
-          fetch(webhook, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-            },
-            body: JSON.stringify({
-              action: 'conversa_iniciada',
-              user_id: profile?.id,
-              assistente_id: assistant.id,
-              conversa_id: conversationId,
-              user_agent: navigator.userAgent,
-            }),
-          }).catch(() => {});
-        }
-      } catch {
-        // ignore
-      }
     }
 
-    const { data: rpcData, error: rpcError } = await supabase
-      .schema('gov_ai')
-      .rpc('insert_mensagem', {
-        p_conversa_id: conversationId,
-        p_role: 'user',
-        p_conteudo: userMessage,
-      });
+    // 1) Send main user message via RPC (existing flow)
+    try {
+      const { data: rpcData, error: rpcError } = await supabase
+        .schema('gov_ai')
+        .rpc('insert_mensagem', {
+          p_conversa_id: conversationId,
+          p_role: 'user',
+          p_conteudo: userMessage,
+        });
 
-    if (rpcError) {
-      console.error('RPC insert_mensagem error:', rpcError);
-
-      if (rpcError.message && String(rpcError.message).includes('Refresh Token')) {
-        toast.error('Sua sessão expirou. Faça login novamente.');
-        navigate('/login');
+      if (rpcError) {
+        console.error('RPC insert_mensagem error:', rpcError);
+        if (rpcError.message && String(rpcError.message).includes('Refresh Token')) {
+          toast.error('Sua sessão expirou. Faça login novamente.');
+          navigate('/login');
+          return;
+        }
+        toast.error('Erro ao enviar mensagem.');
+        setIsSending(false);
         return;
       }
 
+      const inserted = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+      const newMsgId = inserted?.id ?? crypto.randomUUID();
+
+      // Optimistic add of the text message
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === newMsgId)) return prev;
+
+        const optimistic: Message = {
+          id: newMsgId,
+          role: 'user',
+          conteudo: userMessage,
+          created_at: inserted?.created_at ?? new Date().toISOString(),
+          conversa_id: conversationId!,
+        };
+
+        const merged = dedupeAndSortMessages([...prev, optimistic]);
+        return merged;
+      });
+    } catch (err) {
+      console.error('Erro no fluxo de envio:', err);
       toast.error('Erro ao enviar mensagem.');
       setIsSending(false);
       return;
     }
 
-    const inserted = Array.isArray(rpcData) ? rpcData[0] : rpcData;
-    const newMsgId = inserted?.id ?? crypto.randomUUID();
+    // 2) If there are documents, create optimistic file messages and upload each file to N8N_DOCUMENT_URL
+    if (documents.length > 0) {
+      // create optimistic messages for each document
+      const fileMessages: Message[] = documents.map((doc) => {
+        const kb = (doc.tamanho / 1024).toFixed(2);
+        return {
+          id: doc.id, // use doc id for easier updates
+          role: 'user',
+          conteudo: `**Arquivo enviado:** ${doc.nome} (${kb} KB)\n\n_ID: ${doc.id}_`,
+          created_at: new Date().toISOString(),
+          conversa_id: conversationId!,
+        } as Message;
+      });
 
-    // Inserção otimista com checagem para evitar duplicidade no state local
-    setMessages((prev) => {
-      if (prev.some((m) => m.id === newMsgId)) return prev;
+      setMessages((prev) => dedupeAndSortMessages([...prev, ...fileMessages]));
 
-      const optimistic: Message = {
-        id: newMsgId,
-        role: 'user',
-        conteudo: userMessage,
-        created_at: inserted?.created_at ?? new Date().toISOString(),
-        conversa_id: conversationId!,
-      };
+      // upload files in background and update messages with any returned URL
+      (async () => {
+        await Promise.all(
+          documents.map(async (doc) => {
+            const result = await uploadDocumentToN8N(doc, conversationId!);
+            if (result) {
+              // If webhook returned a url or id, update the message content
+              const url = (result as any).url ?? (result as any).file_url ?? null;
+              const returnedId = (result as any).id ?? null;
 
-      // Merge optimistic with prev and dedupe by fingerprint
-      const merged = dedupeAndSortMessages([...prev, optimistic]);
-      return merged;
-    });
+              setMessages((prev) =>
+                prev.map((m) => {
+                  if (m.id === doc.id) {
+                    const kb = (doc.tamanho / 1024).toFixed(2);
+                    const newContent = url
+                      ? `**Arquivo enviado:** [${doc.nome}](${url}) (${kb} KB)`
+                      : returnedId
+                      ? `**Arquivo enviado:** ${doc.nome} (${kb} KB)\n\n_ID registrado: ${returnedId}_`
+                      : `**Arquivo enviado:** ${doc.nome} (${kb} KB)`;
+                    return { ...m, conteudo: newContent };
+                  }
+                  return m;
+                }),
+              );
+            } else {
+              // if upload failed, mark message accordingly
+              setMessages((prev) =>
+                prev.map((m) => {
+                  if (m.id === doc.id) {
+                    const kb = (doc.tamanho / 1024).toFixed(2);
+                    const newContent = `**Arquivo (envio falhou):** ${doc.nome} (${kb} KB)\n\n_ID: ${doc.id}_`;
+                    return { ...m, conteudo: newContent };
+                  }
+                  return m;
+                }),
+              );
+              toast.error(`Falha ao enviar o arquivo ${doc.nome}`);
+            }
+          }),
+        );
 
-    setIsTyping(true);
-
-    try {
-      if (N8N_WEBHOOK_URL) {
-        try {
-          const { data: { session } } = await supabase.auth.getSession();
-          const accessToken = (session as any)?.access_token;
-
-          // Enviar apenas metadados dos documentos (sem conteúdo) para reduzir exposição de PII
-          const safeDocs = documents.map((d) => ({
-            id: d.id,
-            nome: d.nome,
-            tamanho: d.tamanho,
-            tipo: d.tipo,
-          }));
-
-          const response = await fetch(N8N_WEBHOOK_URL, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-            },
-            body: JSON.stringify({
-              conversa_id: conversationId,
-              assistente_id: assistant.id,
-              user_id: profile?.id,
-              mensagem: userMessage,
-              documentos: safeDocs,
-              modelo: selectedModel,
-            }),
-          });
-
-          if (response && response.ok) {
-            // Atualiza mensagens a partir do servidor (será deduplicado na fetchMessages)
-            fetchMessages(conversationId);
-          }
-        } catch (err) {
-          // Se o envio ao webhook falhar, avise o usuário de forma genérica
-          toast.error('Erro na comunicação com o serviço de processamento.');
-        }
-      }
-    } catch (error) {
-      toast.error('Erro na resposta do assistente.');
-    } finally {
-      setIsTyping(false);
-      setIsSending(false);
+        // after attempting uploads, clear the local documents state
+        setDocuments([]);
+      })();
     }
+
+    // 3) Continue to notify main webhook with metadata (existing behavior)
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const accessToken = (session as any)?.access_token;
+      const safeDocs = documents.map((d) => ({
+        id: d.id,
+        nome: d.nome,
+        tamanho: d.tamanho,
+        tipo: d.tipo,
+      }));
+
+      if (N8N_WEBHOOK_URL) {
+        fetch(N8N_WEBHOOK_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify({
+            conversa_id: conversationId,
+            assistente_id: assistant.id,
+            user_id: profile?.id,
+            mensagem: userMessage,
+            documentos: safeDocs,
+            modelo: selectedModel,
+          }),
+        }).catch(() => {
+          // non-blocking
+        });
+      }
+    } catch {
+      // ignore
+    }
+
+    setIsTyping(false);
+    setIsSending(false);
   };
 
   return (
@@ -401,7 +476,7 @@ const Chat = () => {
                     : 'bg-[#1C1C1E] border border-[#2D6A4F]/30 text-[#F8F9FA] rounded-tl-none',
                 )}
               >
-                <div className="text-sm leading-relaxed prose prose-invert">
+                <div className="text-sm leading-relaxed prose prose-invert break-words">
                   <ReactMarkdown>{msg.conteudo}</ReactMarkdown>
                 </div>
               </div>
@@ -440,7 +515,7 @@ const Chat = () => {
               />
               <button
                 type="submit"
-                disabled={isSending || !input.trim()}
+                disabled={isSending || (!input.trim() && documents.length === 0)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-[#D4A017] rounded-xl flex items-center justify-center text-[#1C1C1E] hover:bg-[#F1C40F] transition-colors disabled:opacity-50"
               >
                 <Send className="w-5 h-5" />
