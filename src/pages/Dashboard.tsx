@@ -69,20 +69,17 @@ const Dashboard = () => {
         .limit(10);
 
       if (error) {
-        // Silent handling when table not found (PGRST205)
         const message = String(error?.message || error);
         if (error?.code === 'PGRST205' || message.includes('PGRST205') || /not found/i.test(message)) {
           return [];
         }
 
-        // For other errors, log and return empty array
         console.error('Erro buscando logs_auditoria:', error);
         return [];
       }
 
       return data ?? [];
     } catch (err) {
-      // Any unexpected exception — do not throw, return empty logs
       console.error('Exception buscando logs_auditoria:', err);
       return [];
     }
@@ -92,14 +89,13 @@ const Dashboard = () => {
     setLoading(true);
 
     try {
-      // Use the SECURITY DEFINER RPC you created to read the vw_consumo_usuarios row for the authenticated user.
-      // The RPC may return an array (setof) or a single object; normalize both cases.
       try {
-        const { data: rpcData, error: rpcError } = await supabase.rpc('get_my_vw_consumo_usuarios');
+        const { data: rpcData, error: rpcError } = await (supabase as any)
+          .schema('gov_ai')
+          .rpc('get_my_vw_consumo_usuarios');
 
         if (rpcError) {
           console.error('Erro ao chamar RPC get_my_vw_consumo_usuarios:', rpcError);
-          // If RPC fails, fall back to zeros (do not throw)
           setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
         } else {
           const row = Array.isArray(rpcData) ? rpcData[0] ?? null : (rpcData ?? null);
@@ -118,7 +114,6 @@ const Dashboard = () => {
         setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
       }
 
-      // Recent conversations - read normally from gov_ai.conversas for display
       try {
         const { data: conversas, error: conversasError } = await (supabase as any)
           .schema('gov_ai')
@@ -139,13 +134,11 @@ const Dashboard = () => {
         setRecentActivity([]);
       }
 
-      // Logs: use fetchAuditLogs which silently returns [] for table-not-found
       const logs = await fetchAuditLogs(userId);
       setAuditLogs(logs || []);
     } catch (err) {
       console.error('Erro ao carregar dashboard:', err);
       toast.error('Não foi possível carregar todos os dados do dashboard.');
-      // ensure UI still renders
       setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
       setRecentActivity([]);
       setAuditLogs([]);
