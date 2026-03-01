@@ -94,7 +94,7 @@ const Dashboard = () => {
           .schema('gov_ai')
           .from('vw_consumo_usuarios')
           .select('*')
-          .eq('user_id', userId)
+          .eq('id', userId)
           .single();
 
         if (rpcError) {
