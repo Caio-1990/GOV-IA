@@ -73,16 +73,20 @@ const Chat = () => {
   const [selectedModel, setSelectedModel] = useState<string>(initialModel);
 
   useEffect(() => {
-    const { data: { subscription } } supabase.auth.onAuthStateChange((event, session) => {
+    // Subscribing to auth state changes; capture returned data then cleanup safely
+    const listener = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT' || !session) {
         toast.error('Sessão expirada. Por favor, faça login novamente.');
         navigate('/login');
       }
     });
 
+    const subscription = (listener && (listener as any).data && (listener as any).data.subscription) || null;
+
     return () => {
-      // @ts-ignore - subscription exists
-      subscription.unsubscribe();
+      if (subscription && typeof subscription.unsubscribe === 'function') {
+        subscription.unsubscribe();
+      }
     };
   }, [navigate]);
 
@@ -238,7 +242,7 @@ const Chat = () => {
     if (rpcError) {
       console.error('RPC insert_mensagem error:', rpcError);
 
-      if (rpcError.message.includes('Refresh Token')) {
+      if (rpcError.message && String(rpcError.message).includes('Refresh Token')) {
         toast.error('Sua sessão expirou. Faça login novamente.');
         navigate('/login');
         return;
@@ -301,7 +305,7 @@ const Chat = () => {
             }),
           });
 
-          if (response.ok) {
+          if (response && response.ok) {
             // Atualiza mensagens a partir do servidor (será deduplicado na fetchMessages)
             fetchMessages(conversationId);
           }
