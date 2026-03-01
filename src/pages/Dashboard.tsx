@@ -92,25 +92,27 @@ const Dashboard = () => {
       try {
         const { data: rpcData, error: rpcError } = await (supabase as any)
           .schema('gov_ai')
-          .rpc('get_my_vw_consumo_usuarios');
+          .from('vw_consumo_usuarios')
+          .select('*')
+          .eq('user_id', userId)
+          .single();
 
         if (rpcError) {
-          console.error('Erro ao chamar RPC get_my_vw_consumo_usuarios:', rpcError);
+          console.error('Erro ao consultar vw_consumo_usuarios:', rpcError);
           setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
         } else {
-          const row = Array.isArray(rpcData) ? rpcData[0] ?? null : (rpcData ?? null);
-          if (row) {
+          if (rpcData) {
             setStats({
-              totalConversas: Number(row.total_conversas || 0),
-              totalMensagens: Number(row.total_mensagens || 0),
-              totalTokens: Number(row.total_tokens || 0),
+              totalConversas: Number(rpcData.total_conversas || 0),
+              totalMensagens: Number(rpcData.total_mensagens || 0),
+              totalTokens: Number(rpcData.total_tokens || 0),
             });
           } else {
             setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
           }
         }
       } catch (err) {
-        console.error('Exception ao obter consumo via RPC:', err);
+        console.error('Exception ao obter consumo via view:', err);
         setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
       }
 
