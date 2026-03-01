@@ -155,25 +155,31 @@ const Chat = () => {
       });
     }
 
-    const { error: messageError } = await supabase.from('mensagens').insert({
-      conversa_id: conversationId,
-      role: 'user',
-      conteudo: userMessage,
+    // Use RPC insert_mensagem to avoid RLS 403 on direct inserts
+    const { data: rpcData, error: rpcError } = await supabase.rpc('insert_mensagem', {
+      p_conversa_id: conversationId,
+      p_role: 'user',
+      p_conteudo: userMessage,
     });
 
-    if (messageError) {
+    if (rpcError) {
+      console.error('RPC insert_mensagem error:', rpcError);
       toast.error('Erro ao enviar mensagem.');
       setIsSending(false);
       return;
     }
 
+    // Normalize RPC return: it may be an array or single object
+    const inserted = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+
+    // Append temporary (or returned) message into UI
     setMessages((prev) => [
       ...prev,
       {
-        id: crypto.randomUUID(),
+        id: inserted?.id ?? crypto.randomUUID(),
         role: 'user',
         conteudo: userMessage,
-        created_at: new Date().toISOString(),
+        created_at: inserted?.created_at ?? new Date().toISOString(),
         conversa_id: conversationId!,
       },
     ]);
