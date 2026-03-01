@@ -156,7 +156,7 @@ const Chat = () => {
     }
 
     // Use RPC insert_mensagem to avoid RLS 403 on direct inserts
-    const { data: rpcData, error: rpcError } = await supabase.rpc('insert_mensagem', {
+    const { data: rpcData, error: rpcError } = await supabase.rpc('gov_ai.insert_mensagem', {
       p_conversa_id: conversationId,
       p_role: 'user',
       p_conteudo: userMessage,
