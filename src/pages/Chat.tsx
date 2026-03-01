@@ -160,13 +160,30 @@ const Chat = () => {
       setActiveConversation(conversationId);
       fetchConversations();
 
-      await supabase.schema('gov_ai').from('logs_auditoria').insert({
-        user_id: profile?.id,
-        acao: 'conversa_iniciada',
-        assistente_id: assistant.id,
-        detalhes: JSON.stringify({ conversa_id: conversationId }),
-        user_agent: navigator.userAgent,
-      });
+      // Em vez de inserir diretamente em logs_auditoria, notificamos o n8n com o JWT no header.
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const accessToken = (session as any)?.access_token;
+        const webhook = N8N_WEBHOOK_URL;
+        if (webhook) {
+          fetch(webhook, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            },
+            body: JSON.stringify({
+              action: 'conversa_iniciada',
+              user_id: profile?.id,
+              assistente_id: assistant.id,
+              conversa_id: conversationId,
+              user_agent: navigator.userAgent,
+            }),
+          }).catch(() => {});
+        }
+      } catch {
+        // ignore
+      }
     }
 
     const { data: rpcData, error: rpcError } = await supabase
@@ -208,21 +225,40 @@ const Chat = () => {
 
     try {
       if (N8N_WEBHOOK_URL) {
-        const response = await fetch(N8N_WEBHOOK_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            conversa_id: conversationId,
-            assistente_id: assistant.id,
-            user_id: profile?.id,
-            mensagem: userMessage,
-            documentos: documents,
-            modelo: selectedModel,
-          }),
-        });
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          const accessToken = (session as any)?.access_token;
 
-        if (response.ok) {
-          fetchMessages(conversationId);
+          // Enviar apenas metadados dos documentos (sem conteúdo) para reduzir exposição de PII
+          const safeDocs = documents.map((d) => ({
+            id: d.id,
+            name: d.name,
+            size: d.size,
+            type: d.type,
+          }));
+
+          const response = await fetch(N8N_WEBHOOK_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            },
+            body: JSON.stringify({
+              conversa_id: conversationId,
+              assistente_id: assistant.id,
+              user_id: profile?.id,
+              mensagem: userMessage,
+              documentos: safeDocs,
+              modelo: selectedModel,
+            }),
+          });
+
+          if (response.ok) {
+            fetchMessages(conversationId);
+          }
+        } catch (err) {
+          // Se o envio ao webhook falhar, avise o usuário de forma genérica
+          toast.error('Erro na comunicação com o serviço de processamento.');
         }
       }
     } catch (error) {

@@ -23,12 +23,30 @@ const Login = () => {
 
       if (error) throw error;
 
-      // Registro de log de auditoria
-      await (supabase as any).schema('gov_ai').from('logs_auditoria').insert({
-        user_id: data.user.id,
-        acao: 'login',
-        user_agent: navigator.userAgent,
-      });
+      // Em vez de inserir logs diretamente do cliente, notificamos o n8n via webhook.
+      // O n8n deve validar o JWT (Authorization header) e então gravar o log com service_role.
+      try {
+        const accessToken = (data.session as any)?.access_token;
+        const webhook = import.meta.env.VITE_N8N_WEBHOOK_URL;
+        if (webhook) {
+          fetch(webhook, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            },
+            body: JSON.stringify({
+              action: 'login',
+              user_id: data.user.id,
+              user_agent: navigator.userAgent,
+            }),
+          }).catch(() => {
+            // não bloquear o fluxo de login se o webhook falhar
+          });
+        }
+      } catch {
+        // ignore
+      }
 
       const { data: profile, error: profileError } = await supabase
         .from('perfis')

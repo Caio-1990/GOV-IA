@@ -61,12 +61,33 @@ export function useAuth() {
   }, []);
 
   const signOut = async () => {
-    // Registro de log de auditoria
-    await (supabase as any).schema('gov_ai').from('logs_auditoria').insert({
-      user_id: profile?.id,
-      acao: 'logout',
-      user_agent: navigator.userAgent,
-    });
+    // Enviar um evento mínimo ao n8n para registro de logout (nunca enviar dados sensíveis do cliente)
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const accessToken = (session as any)?.access_token;
+      const webhook = import.meta.env.VITE_N8N_WEBHOOK_URL;
+
+      if (webhook) {
+        // Fire-and-forget: o n8n deve validar o JWT e gravar o log com service_role
+        fetch(webhook, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify({
+            action: 'logout',
+            user_id: profile?.id,
+            user_agent: navigator.userAgent,
+          }),
+        }).catch(() => {
+          // Não bloquear o logout por falha de envio ao webhook
+        });
+      }
+    } catch (err) {
+      // Se não conseguir recuperar sessão, prosseguir com signOut normalmente
+      console.error('Erro preparando evento de logout:', err);
+    }
 
     await supabase.auth.signOut();
     navigate('/login');
