@@ -92,25 +92,29 @@ const Dashboard = () => {
     setLoading(true);
 
     try {
-      // Read all main stats exclusively from the view in gov_ai
-      const { data: consumoData, error: consumoError } = await (supabase as any)
-        .schema('gov_ai')
-        .from('vw_consumo_usuarios')
-        .select('*')
-        .eq('id', userId)
-        .single();
+      // Use the SECURITY DEFINER RPC you created to read the vw_consumo_usuarios row for the authenticated user.
+      // The RPC may return an array (setof) or a single object; normalize both cases.
+      try {
+        const { data: rpcData, error: rpcError } = await supabase.rpc('get_my_vw_consumo_usuarios');
 
-      if (consumoError) {
-        console.error('Erro ao buscar vw_consumo_usuarios:', consumoError);
-        // If the view isn't available or returns an error, fall back to zeros
-        setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
-      } else if (consumoData) {
-        setStats({
-          totalConversas: Number(consumoData.total_conversas || 0),
-          totalMensagens: Number(consumoData.total_mensagens || 0),
-          totalTokens: Number(consumoData.total_tokens || 0),
-        });
-      } else {
+        if (rpcError) {
+          console.error('Erro ao chamar RPC get_my_vw_consumo_usuarios:', rpcError);
+          // If RPC fails, fall back to zeros (do not throw)
+          setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
+        } else {
+          const row = Array.isArray(rpcData) ? rpcData[0] ?? null : (rpcData ?? null);
+          if (row) {
+            setStats({
+              totalConversas: Number(row.total_conversas || 0),
+              totalMensagens: Number(row.total_mensagens || 0),
+              totalTokens: Number(row.total_tokens || 0),
+            });
+          } else {
+            setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
+          }
+        }
+      } catch (err) {
+        console.error('Exception ao obter consumo via RPC:', err);
         setStats({ totalConversas: 0, totalMensagens: 0, totalTokens: 0 });
       }
 
