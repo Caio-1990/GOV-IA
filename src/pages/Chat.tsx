@@ -209,17 +209,23 @@ const Chat = () => {
     }
 
     const inserted = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+    const newMsgId = inserted?.id ?? crypto.randomUUID();
 
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: inserted?.id ?? crypto.randomUUID(),
-        role: 'user',
-        conteudo: userMessage,
-        created_at: inserted?.created_at ?? new Date().toISOString(),
-        conversa_id: conversationId!,
-      },
-    ]);
+    // Inserção otimista com checagem para evitar duplicidade no state local
+    setMessages((prev) => {
+      if (prev.some((m) => m.id === newMsgId)) return prev;
+
+      return [
+        ...prev,
+        {
+          id: newMsgId,
+          role: 'user',
+          conteudo: userMessage,
+          created_at: inserted?.created_at ?? new Date().toISOString(),
+          conversa_id: conversationId!,
+        },
+      ];
+    });
 
     setIsTyping(true);
 
@@ -338,8 +344,8 @@ const Chat = () => {
         </header>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {messages.map((msg) => (
-            <div key={msg.id ?? msg.created_at} className={cn('flex', msg.role === 'user' ? 'justify-end' : 'justify-start')}>
+          {messages.map((msg, index) => (
+            <div key={`${msg.id ?? msg.created_at}-${index}`} className={cn('flex', msg.role === 'user' ? 'justify-end' : 'justify-start')}>
               <div
                 className={cn(
                   'w-full max-w-[80%] rounded-2xl shadow-lg px-4 py-3',
