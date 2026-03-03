@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import mammoth from "mammoth";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Download, Upload, FileText, Trash2 } from "lucide-react";
@@ -38,14 +39,30 @@ const ACCEPTED_EXTENSIONS = [
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
-const converterParaBase64 = (file: File): Promise<string> => {
+const converterParaBase64 = async (
+  file: File,
+): Promise<{ base64: string; tipo?: string }> => {
+  const lowerName = file.name.toLowerCase();
+
+  if (lowerName.endsWith(".docx") || lowerName.endsWith(".doc")) {
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({ arrayBuffer });
+    const textoExtraido = result.value || "";
+    const base64 = btoa(unescape(encodeURIComponent(textoExtraido)));
+    return {
+      base64,
+      tipo: "text/plain",
+    };
+  }
+
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.readAsDataURL(file);
     reader.onload = () => {
       const resultado = reader.result as string;
-      // Remove o prefixo data:...;base64,
-      resolve(resultado.split(",")[1]);
+      resolve({
+        base64: resultado.split(",")[1],
+      });
     };
     reader.onerror = reject;
   });
@@ -92,11 +109,11 @@ const DocumentManager = ({
 
       const processed: UploadedDocument[] = await Promise.all(
         allowed.map(async (file) => {
-          const base64 = await converterParaBase64(file);
+          const { base64, tipo } = await converterParaBase64(file);
           return {
             id: crypto.randomUUID(),
             nome: file.name,
-            tipo: file.type || "application/octet-stream",
+            tipo: tipo ?? file.type || "application/octet-stream",
             tamanho: file.size,
             base64,
           } as UploadedDocument;
