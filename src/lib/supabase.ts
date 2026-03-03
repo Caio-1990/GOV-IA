@@ -8,7 +8,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     persistSession: true,
     autoRefreshToken: true,
   },
-  // 👇 Adicione este bloco para forçar o uso do schema gov_ai
   db: {
     schema: 'gov_ai'
   }
