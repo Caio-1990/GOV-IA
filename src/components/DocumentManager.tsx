@@ -110,10 +110,11 @@ const DocumentManager = ({
       const processed: UploadedDocument[] = await Promise.all(
         allowed.map(async (file) => {
           const { base64, tipo } = await converterParaBase64(file);
+          const resolvedType = (tipo ?? file.type) || "application/octet-stream";
           return {
             id: crypto.randomUUID(),
             nome: file.name,
-            tipo: tipo ?? file.type || "application/octet-stream",
+            tipo: resolvedType,
             tamanho: file.size,
             base64,
           } as UploadedDocument;
