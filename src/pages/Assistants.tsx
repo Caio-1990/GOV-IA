@@ -4,8 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
 import { supabase, type Assistant } from '@/lib/supabase';
+import { useAuth } from '@/hooks/useAuth';
 import { GovButton } from '@/components/ui/GovButton';
-import { Bot, Search, Star, ArrowRight } from 'lucide-react';
+import { Bot, Search, Star, ArrowRight, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 
 const MODEL_OPTIONS = [
@@ -15,6 +16,7 @@ const MODEL_OPTIONS = [
 ];
 
 const Assistants = () => {
+  const { profile } = useAuth();
   const [assistants, setAssistants] = useState<Assistant[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -22,28 +24,52 @@ const Assistants = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    fetchAssistants();
-  }, []);
+    if (profile?.id) {
+      fetchAssistants();
+    }
+  }, [profile]);
 
   const fetchAssistants = async () => {
-    const { data, error } = await supabase
-      .from('assistentes')
-      .select('*')
-      .eq('ativo', true)
-      .order('nome');
+    setLoading(true);
+    try {
+      // Busca todos os assistentes ativos
+      const { data: allAssistants, error: astError } = await supabase
+        .from('assistentes')
+        .select('*')
+        .eq('ativo', true)
+        .order('nome');
 
-    if (error) {
-      toast.error('Erro ao carregar assistentes.');
-    } else {
-      setAssistants(data || []);
-      // Initialize default model selection for each assistant
+      if (astError) throw astError;
+
+      let filtered = allAssistants || [];
+
+      // Se não for admin, filtra pelos assistentes que o usuário tem permissão
+      if (profile?.perfil !== 'admin') {
+        const { data: permissions, error: permError } = await supabase
+          .from('permissoes_assistentes')
+          .select('assistente_id')
+          .eq('user_id', profile?.id);
+
+        if (!permError && permissions) {
+          const allowedIds = permissions.map(p => p.assistente_id);
+          filtered = filtered.filter(a => allowedIds.includes(a.id));
+        } else {
+          filtered = [];
+        }
+      }
+
+      setAssistants(filtered);
+      
       const map: Record<string, string> = {};
-      (data || []).forEach((a: Assistant) => {
-        map[a.id] = map[a.id] ?? 'gpt';
+      filtered.forEach((a: Assistant) => {
+        map[a.id] = 'gpt';
       });
-      setModelMap((prev) => ({ ...map, ...prev }));
+      setModelMap(map);
+    } catch (error) {
+      toast.error('Erro ao carregar assistentes.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const filteredAssistants = assistants.filter(a => 
@@ -79,6 +105,12 @@ const Assistants = () => {
         {loading ? (
           <div className="flex items-center justify-center h-64">
             <div className="w-12 h-12 border-4 border-[#D4A017] border-t-transparent rounded-full animate-spin"></div>
+          </div>
+        ) : assistants.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-64 text-center">
+            <Lock className="w-12 h-12 text-[#F8F9FA]/20 mb-4" />
+            <h3 className="text-xl font-bold text-[#F8F9FA]">Nenhum assistente disponível</h3>
+            <p className="text-[#F8F9FA]/40 max-w-xs mt-2">Você ainda não possui permissão para acessar assistentes. Entre em contato com o administrador.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">

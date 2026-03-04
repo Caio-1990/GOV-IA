@@ -9,8 +9,8 @@ import Dashboard from "./pages/Dashboard";
 import Assistants from "./pages/Assistants";
 import Chat from "./pages/Chat";
 import Admin from "./pages/Admin";
+import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
-import Sidebar from "./components/Sidebar";
 import { useAuth } from "./hooks/useAuth";
 
 const queryClient = new QueryClient();
@@ -71,13 +71,7 @@ const App = () => (
 
           <Route path="/configuracoes" element={
             <ProtectedRoute>
-              <div className="flex min-h-screen bg-[#050B17]">
-                <Sidebar />
-                <main className="flex-1 p-8">
-                  <h1 className="text-3xl font-bold text-[#F8F9FA]">Configurações</h1>
-                  <p className="text-[#F8F9FA]/60">Gerencie suas preferências de conta.</p>
-                </main>
-              </div>
+              <Settings />
             </ProtectedRoute>
           } />
 
