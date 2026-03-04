@@ -32,7 +32,6 @@ const Assistants = () => {
   const fetchAssistants = async () => {
     setLoading(true);
     try {
-      // Busca todos os assistentes ativos
       const { data: allAssistants, error: astError } = await supabase
         .from('assistentes')
         .select('*')
@@ -43,23 +42,22 @@ const Assistants = () => {
 
       let filtered = allAssistants || [];
 
-      // Se não for admin, filtra pelos assistentes que o usuário tem permissão
-      if (profile?.perfil !== 'admin') {
+      if (profile?.role !== 'admin') {
         const { data: permissions, error: permError } = await supabase
           .from('permissoes_assistentes')
           .select('assistente_id')
           .eq('user_id', profile?.id);
 
         if (!permError && permissions) {
-          const allowedIds = permissions.map(p => p.assistente_id);
-          filtered = filtered.filter(a => allowedIds.includes(a.id));
+          const allowedIds = permissions.map((p) => p.assistente_id);
+          filtered = filtered.filter((a) => allowedIds.includes(a.id));
         } else {
           filtered = [];
         }
       }
 
       setAssistants(filtered);
-      
+
       const map: Record<string, string> = {};
       filtered.forEach((a: Assistant) => {
         map[a.id] = 'gpt';
@@ -72,9 +70,10 @@ const Assistants = () => {
     }
   };
 
-  const filteredAssistants = assistants.filter(a => 
-    a.nome.toLowerCase().includes(search.toLowerCase()) || 
-    a.descricao.toLowerCase().includes(search.toLowerCase())
+  const filteredAssistants = assistants.filter(
+    (a) =>
+      a.nome.toLowerCase().includes(search.toLowerCase()) ||
+      a.descricao.toLowerCase().includes(search.toLowerCase()),
   );
 
   const handleModelChange = (assistantId: string, value: string) => {
@@ -92,7 +91,7 @@ const Assistants = () => {
           </div>
           <div className="relative w-full md:w-80">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#2D6A4F]" />
-            <input 
+            <input
               type="text"
               placeholder="Buscar assistente..."
               value={search}
@@ -115,7 +114,7 @@ const Assistants = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {filteredAssistants.map((assistant) => (
-              <div 
+              <div
                 key={assistant.id}
                 className="group relative bg-[#1C1C1E]/80 backdrop-blur-xl border border-[#2D6A4F]/20 rounded-3xl p-6 hover:border-[#D4A017]/50 transition-all duration-300 hover:shadow-[0_20px_50px_rgba(212,160,23,0.1)]"
               >
@@ -147,7 +146,7 @@ const Assistants = () => {
                   </select>
                 </div>
 
-                <GovButton 
+                <GovButton
                   onClick={() => navigate(`/chat/${assistant.id}`, { state: { model: modelMap[assistant.id] ?? 'gpt' } })}
                   className="w-full group/btn"
                 >

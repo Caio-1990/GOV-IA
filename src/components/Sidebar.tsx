@@ -23,7 +23,7 @@ const Sidebar = () => {
     { icon: Settings, label: 'Configurações', path: '/configuracoes' },
   ];
 
-  if (profile?.perfil === 'admin') {
+  if (profile?.role === 'admin') {
     menuItems.splice(2, 0, { icon: ShieldCheck, label: 'Administração', path: '/admin' });
   }
 
@@ -35,7 +35,7 @@ const Sidebar = () => {
         </div>
         <div>
           <h1 className="text-lg font-bold text-[#F8F9FA] leading-tight">Gov IA</h1>
-          
+          <p className="text-xs text-[#F8F9FA]/40">Painel interno</p>
         </div>
       </div>
 
@@ -63,8 +63,8 @@ const Sidebar = () => {
       <div className="p-4 border-t border-[#2D6A4F]/20">
         <div className="bg-[#1A2F5A]/20 rounded-2xl p-4 mb-4">
           <p className="text-[10px] uppercase tracking-widest text-[#F8F9FA]/40 mb-1">Usuário</p>
-          <p className="text-sm font-bold text-[#F8F9FA] truncate">{profile?.nome}</p>
-          <p className="text-[11px] text-[#D4A017] capitalize">{profile?.perfil}</p>
+          <p className="text-sm font-bold text-[#F8F9FA] truncate">{profile?.nome_completo}</p>
+          <p className="text-[11px] text-[#D4A017] capitalize">{profile?.role}</p>
         </div>
         <button
           onClick={signOut}

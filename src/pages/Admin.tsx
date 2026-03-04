@@ -7,6 +7,7 @@ import { GovCard } from '@/components/ui/GovCard';
 import { GovButton } from '@/components/ui/GovButton';
 import { Users, ShieldAlert, FileSearch, CheckCircle, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 const Admin = () => {
   const [users, setUsers] = useState<Profile[]>([]);
@@ -56,31 +57,37 @@ const Admin = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#2D6A4F]/10">
-                    {users.map(user => (
+                    {users.map((user) => (
                       <tr key={user.id} className="text-sm">
                         <td className="py-4">
-                          <p className="font-bold text-[#F8F9FA]">{user.nome}</p>
+                          <p className="font-bold text-[#F8F9FA]">{user.nome_completo}</p>
                           <p className="text-xs text-[#F8F9FA]/40">{user.email}</p>
                         </td>
                         <td className="py-4">
-                          <span className={cn(
-                            "px-2 py-1 rounded-md text-[10px] font-bold uppercase",
-                            user.perfil === 'admin' ? "bg-purple-500/20 text-purple-400" : "bg-blue-500/20 text-blue-400"
-                          )}>
-                            {user.perfil}
+                          <span
+                            className={cn(
+                              'px-2 py-1 rounded-md text-[10px] font-bold uppercase',
+                              user.role === 'admin' ? 'bg-purple-500/20 text-purple-400' : 'bg-blue-500/20 text-blue-400',
+                            )}
+                          >
+                            {user.role}
                           </span>
                         </td>
                         <td className="py-4">
                           <div className="flex items-center gap-2">
-                            {user.ativo ? <CheckCircle className="w-4 h-4 text-green-500" /> : <XCircle className="w-4 h-4 text-red-500" />}
-                            <span className={user.ativo ? "text-green-500" : "text-red-500"}>
+                            {user.ativo ? (
+                              <CheckCircle className="w-4 h-4 text-green-500" />
+                            ) : (
+                              <XCircle className="w-4 h-4 text-red-500" />
+                            )}
+                            <span className={user.ativo ? 'text-green-500' : 'text-red-500'}>
                               {user.ativo ? 'Ativo' : 'Inativo'}
                             </span>
                           </div>
                         </td>
                         <td className="py-4 text-right">
-                          <GovButton 
-                            size="sm" 
+                          <GovButton
+                            size="sm"
                             variant={user.ativo ? 'danger' : 'primary'}
                             onClick={() => toggleStatus(user.id, user.ativo)}
                           >
@@ -98,7 +105,7 @@ const Admin = () => {
           <div className="space-y-8">
             <GovCard title="Logs de Auditoria" icon={<FileSearch className="w-5 h-5" />}>
               <div className="space-y-4">
-                {[1, 2, 3, 4, 5].map(i => (
+                {[1, 2, 3, 4, 5].map((i) => (
                   <div key={i} className="p-3 rounded-xl bg-[#1A2F5A]/10 border border-[#2D6A4F]/10 text-[11px]">
                     <p className="text-[#F8F9FA]/80 mb-1">Consulta realizada no Assistente Jurídico</p>
                     <div className="flex justify-between text-[#F8F9FA]/40">
@@ -107,7 +114,9 @@ const Admin = () => {
                     </div>
                   </div>
                 ))}
-                <GovButton variant="secondary" className="w-full text-xs">Exportar Relatório Completo</GovButton>
+                <GovButton variant="secondary" className="w-full text-xs">
+                  Exportar Relatório Completo
+                </GovButton>
               </div>
             </GovCard>
 

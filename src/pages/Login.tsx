@@ -23,8 +23,6 @@ const Login = () => {
 
       if (error) throw error;
 
-      // Em vez de inserir logs diretamente do cliente, notificamos o n8n via webhook.
-      // O n8n deve validar o JWT (Authorization header) e então gravar o log com service_role.
       try {
         const accessToken = (data.session as any)?.access_token;
         const webhook = import.meta.env.VITE_N8N_WEBHOOK_URL;
@@ -50,7 +48,7 @@ const Login = () => {
 
       const { data: profile, error: profileError } = await supabase
         .from('perfis')
-        .select('*')
+        .select('id, nome_completo, email, role, ativo, senha_temporaria')
         .eq('id', data.user.id)
         .single();
 
@@ -62,8 +60,14 @@ const Login = () => {
         return;
       }
 
+      if (profile.senha_temporaria) {
+        toast.error('Você precisa atualizar a senha temporária antes de continuar.');
+        navigate('/alterar-senha');
+        return;
+      }
+
       toast.success('Bem-vindo ao Gov IA!');
-      if (profile.perfil === 'admin') {
+      if (profile.role === 'admin') {
         navigate('/admin');
       } else {
         navigate('/assistentes');

@@ -12,10 +12,9 @@ const Index = () => {
   useEffect(() => {
     if (!loading && hasKeys) {
       if (user) {
-        if (profile?.perfil === 'admin') {
+        if (profile?.role === 'admin') {
           navigate('/admin');
         } else {
-          // Redireciona para o marketplace de assistentes
           navigate('/assistentes');
         }
       } else {

@@ -15,10 +15,11 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 
 export type Profile = {
   id: string;
-  nome: string;
   email: string;
-  perfil: 'admin' | 'usuario';
+  nome_completo: string;
+  role: 'admin' | 'usuario';
   ativo: boolean;
+  senha_temporaria: boolean;
   created_at: string;
 };
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase, type Profile } from '@/lib/supabase';
 import { useNavigate } from 'react-router-dom';
 
@@ -8,31 +8,46 @@ export function useAuth() {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  const fetchProfile = async (userId: string) => {
+  const fetchProfile = useCallback(async (userId: string) => {
     try {
       const { data, error } = await supabase
         .from('perfis')
-        .select('*')
+        .select('id, email, nome_completo, role, ativo, senha_temporaria, created_at')
         .eq('id', userId)
         .single();
-      
-      if (!error && data) {
-        setProfile(data as Profile);
+
+      if (error) {
+        console.error('Erro ao buscar perfil:', error);
+        return null;
+      }
+
+      if (data) {
+        const normalized: Profile = {
+          ...data,
+          role: (data.role ?? 'usuario') as Profile['role'],
+          senha_temporaria: data.senha_temporaria ?? true,
+        };
+        setProfile(normalized);
+        return normalized;
       }
     } catch (err) {
       console.error('Erro ao buscar perfil:', err);
     }
-  };
+    return null;
+  }, []);
 
   useEffect(() => {
     let mounted = true;
 
     const init = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
         if (session && mounted) {
           setUser(session.user);
-          fetchProfile(session.user.id);
+          await fetchProfile(session.user.id);
         }
       } catch (err) {
         console.error('Erro ao buscar sessão:', err);
@@ -43,32 +58,39 @@ export function useAuth() {
 
     init();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const handleAuthChange = async (_event: string, session: any) => {
+      if (!mounted) return;
+
       if (session) {
         setUser(session.user);
-        fetchProfile(session.user.id);
+        await fetchProfile(session.user.id);
       } else {
         setUser(null);
         setProfile(null);
       }
+
       if (mounted) setLoading(false);
-    });
+    };
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(handleAuthChange);
 
     return () => {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [fetchProfile]);
 
   const signOut = async () => {
-    // Enviar um evento mínimo ao n8n para registro de logout (nunca enviar dados sensíveis do cliente)
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       const accessToken = (session as any)?.access_token;
       const webhook = import.meta.env.VITE_N8N_WEBHOOK_URL;
 
       if (webhook) {
-        // Fire-and-forget: o n8n deve validar o JWT e gravar o log com service_role
         fetch(webhook, {
           method: 'POST',
           headers: {
@@ -85,7 +107,6 @@ export function useAuth() {
         });
       }
     } catch (err) {
-      // Se não conseguir recuperar sessão, prosseguir com signOut normalmente
       console.error('Erro preparando evento de logout:', err);
     }
 
@@ -93,5 +114,5 @@ export function useAuth() {
     navigate('/login');
   };
 
-  return { user, profile, loading, signOut };
+  return { user, profile, loading, signOut, refreshProfile: fetchProfile };
 }
