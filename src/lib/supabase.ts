@@ -17,7 +17,7 @@ export type Profile = {
   id: string;
   email: string;
   nome: string;
-  role: 'admin' | 'usuario';
+  perfil: 'admin' | 'usuario';
   ativo: boolean;
   senha_temporaria: boolean;
   created_at: string;

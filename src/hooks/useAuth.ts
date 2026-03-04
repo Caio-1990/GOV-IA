@@ -12,7 +12,7 @@ export function useAuth() {
     try {
       const { data, error } = await supabase
         .from('perfis')
-        .select('id, email, nome, role, ativo, senha_temporaria, created_at')
+        .select('id, email, nome, perfil, ativo, senha_temporaria, created_at')
         .eq('id', userId)
         .single();
 
@@ -24,7 +24,7 @@ export function useAuth() {
       if (data) {
         const normalized: Profile = {
           ...data,
-          role: (data.role ?? 'usuario') as Profile['role'],
+          perfil: (data.perfil ?? 'usuario') as Profile['perfil'],
           senha_temporaria: data.senha_temporaria ?? true,
         };
         setProfile(normalized);

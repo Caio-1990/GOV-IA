@@ -21,7 +21,7 @@ const Index = () => {
 
   if (!loading) {
     if (user) {
-      return profile?.role === 'admin' ? (
+      return profile?.perfil === 'admin' ? (
         <Navigate to="/admin" replace />
       ) : (
         <Navigate to="/assistentes" replace />

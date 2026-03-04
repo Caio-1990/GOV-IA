@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 
 const AlterarSenha = () => {
-  const { user, refreshProfile, profile } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -55,7 +55,7 @@ const AlterarSenha = () => {
     const refreshed = await refreshProfile?.(user.id);
     toast.success('Senha atualizada com sucesso!');
 
-    const destination = refreshed?.role === 'admin' ? '/admin' : '/assistentes';
+    const destination = refreshed?.perfil === 'admin' ? '/admin' : '/assistentes';
     navigate(destination);
   };
 

@@ -22,11 +22,11 @@ const Settings = () => {
     nome: '',
     email: '',
     password: '',
-    role: 'usuario' as 'admin' | 'usuario',
+    perfil: 'usuario' as 'admin' | 'usuario',
   });
 
   useEffect(() => {
-    if (profile?.role === 'admin') {
+    if (profile?.perfil === 'admin') {
       fetchAdminData();
     }
   }, [profile]);
@@ -101,12 +101,12 @@ const Settings = () => {
       if (data.user) {
         await supabase
           .from('perfis')
-          .update({ role: newUser.role, ativo: true, nome: newUser.nome })
+          .update({ perfil: newUser.perfil, ativo: true, nome: newUser.nome })
           .eq('id', data.user.id);
       }
 
       toast.success('Usuário criado com sucesso!');
-      setNewUser({ nome: '', email: '', password: '', role: 'usuario' });
+      setNewUser({ nome: '', email: '', password: '', perfil: 'usuario' });
       fetchAdminData();
     } catch (error: any) {
       toast.error(error.message || 'Erro ao criar usuário.');
@@ -115,7 +115,7 @@ const Settings = () => {
     }
   };
 
-  if (profile?.role !== 'admin') {
+  if (profile?.perfil !== 'admin') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#050B17]">
         <p className="text-[#F8F9FA]">Apenas administradores podem acessar esta tela.</p>
@@ -156,7 +156,7 @@ const Settings = () => {
                 <div className="space-y-1">
                   <label className="text-xs text-[#F8F9FA]/40">Nível de Acesso</label>
                   <span className="inline-block px-2 py-1 rounded bg-[#D4A017]/10 text-[#D4A017] text-[10px] font-bold uppercase">
-                    {profile?.role}
+                    {profile?.perfil}
                   </span>
                 </div>
               </div>
@@ -212,8 +212,8 @@ const Settings = () => {
                   <div className="space-y-1">
                     <label className="text-xs text-[#F8F9FA]/60">Perfil</label>
                     <select
-                      value={newUser.role}
-                      onChange={(e) => setNewUser({ ...newUser, role: e.target.value as 'admin' | 'usuario' })}
+                      value={newUser.perfil}
+                      onChange={(e) => setNewUser({ ...newUser, perfil: e.target.value as 'admin' | 'usuario' })}
                       className="w-full bg-[#1A2F5A]/30 border border-[#2D6A4F]/30 rounded-lg py-2 px-3 text-[#F8F9FA] text-sm focus:outline-none focus:border-[#D4A017]"
                     >
                       <option value="usuario">Usuário Comum</option>

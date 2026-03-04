@@ -46,28 +46,28 @@ const Login = () => {
         // ignore
       }
 
-      const { data: profile, error: profileError } = await supabase
+      const { data: profileData, error: profileError } = await supabase
         .from('perfis')
-        .select('id, nome, email, role, ativo, senha_temporaria')
+        .select('id, nome, email, perfil, ativo, senha_temporaria')
         .eq('id', data.user.id)
         .single();
 
       if (profileError) throw profileError;
 
-      if (!profile.ativo) {
+      if (!profileData.ativo) {
         await supabase.auth.signOut();
         toast.error('Sua conta ainda não foi ativada por um administrador.');
         return;
       }
 
-      if (profile.senha_temporaria) {
+      if (profileData.senha_temporaria) {
         toast.error('Você precisa atualizar a senha temporária antes de continuar.');
         navigate('/alterar-senha');
         return;
       }
 
       toast.success('Bem-vindo ao Gov IA!');
-      if (profile.role === 'admin') {
+      if (profileData.perfil === 'admin') {
         navigate('/admin');
       } else {
         navigate('/assistentes');

@@ -35,7 +35,7 @@ const ProtectedRoute = ({ children, adminOnly = false }: { children: ReactNode; 
     return <Navigate to="/alterar-senha" replace />;
   }
 
-  if (adminOnly && profile?.role !== "admin") {
+  if (adminOnly && profile?.perfil !== "admin") {
     return <Navigate to="/dashboard" replace />;
   }
 

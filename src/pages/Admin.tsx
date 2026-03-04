@@ -67,10 +67,10 @@ const Admin = () => {
                           <span
                             className={cn(
                               'px-2 py-1 rounded-md text-[10px] font-bold uppercase',
-                              user.role === 'admin' ? 'bg-purple-500/20 text-purple-400' : 'bg-blue-500/20 text-blue-400',
+                              user.perfil === 'admin' ? 'bg-purple-500/20 text-purple-400' : 'bg-blue-500/20 text-blue-400',
                             )}
                           >
-                            {user.role}
+                            {user.perfil}
                           </span>
                         </td>
                         <td className="py-4">

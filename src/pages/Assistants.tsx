@@ -42,7 +42,7 @@ const Assistants = () => {
 
       let filtered = allAssistants || [];
 
-      if (profile?.role !== 'admin') {
+      if (profile?.perfil !== 'admin') {
         const { data: permissions, error: permError } = await supabase
           .from('permissoes_assistentes')
           .select('assistente_id')
