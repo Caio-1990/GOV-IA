@@ -1,27 +1,11 @@
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { AlertTriangle } from 'lucide-react';
 
 const Index = () => {
   const { user, profile, loading } = useAuth();
-  const navigate = useNavigate();
 
   const hasKeys = !!import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-  useEffect(() => {
-    if (!loading && hasKeys) {
-      if (user) {
-        if (profile?.role === 'admin') {
-          navigate('/admin');
-        } else {
-          navigate('/assistentes');
-        }
-      } else {
-        navigate('/login');
-      }
-    }
-  }, [user, profile, loading, navigate, hasKeys]);
 
   if (!hasKeys) {
     return (
@@ -33,6 +17,17 @@ const Index = () => {
         </p>
       </div>
     );
+  }
+
+  if (!loading) {
+    if (user) {
+      return profile?.role === 'admin' ? (
+        <Navigate to="/admin" replace />
+      ) : (
+        <Navigate to="/assistentes" replace />
+      );
+    }
+    return <Navigate to="/login" replace />;
   }
 
   return (
