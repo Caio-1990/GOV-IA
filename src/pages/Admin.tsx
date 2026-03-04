@@ -19,7 +19,7 @@ const Admin = () => {
 
   const fetchUsers = async () => {
     const { data, error } = await supabase
-      .from('perfis')
+      .from('gov_ai.perfis')
       .select('*')
       .order('created_at', { ascending: false });
     if (!error) setUsers(data || []);
@@ -27,7 +27,7 @@ const Admin = () => {
   };
 
   const toggleStatus = async (id: string, current: boolean) => {
-    const { error } = await supabase.from('perfis').update({ ativo: !current }).eq('id', id);
+    const { error } = await supabase.from('gov_ai.perfis').update({ ativo: !current }).eq('id', id);
     if (!error) {
       toast.success('Status atualizado.');
       fetchUsers();

@@ -33,8 +33,8 @@ const Settings = () => {
 
   const fetchAdminData = async () => {
     setLoading(true);
-    const { data: usersData } = await supabase.from('perfis').select('*').order('nome_completo');
-    const { data: assistantsData } = await supabase.from('assistentes').select('*').eq('ativo', true).order('nome');
+    const { data: usersData } = await supabase.from('gov_ai.perfis').select('*').order('nome_completo');
+    const { data: assistantsData } = await supabase.from('gov_ai.assistentes').select('*').eq('ativo', true).order('nome');
 
     if (usersData) setUsers(usersData);
     if (assistantsData) setAssistants(assistantsData);
@@ -44,7 +44,7 @@ const Settings = () => {
   const fetchUserPermissions = async (userId: string) => {
     setSelectedUser(userId);
     const { data, error } = await supabase
-      .from('permissoes_assistentes')
+      .from('gov_ai.permissoes_assistentes')
       .select('assistente_id')
       .eq('user_id', userId);
 
@@ -62,7 +62,7 @@ const Settings = () => {
 
     if (hasPermission) {
       const { error } = await supabase
-        .from('permissoes_assistentes')
+        .from('gov_ai.permissoes_assistentes')
         .delete()
         .eq('user_id', selectedUser)
         .eq('assistente_id', assistantId);
@@ -73,7 +73,7 @@ const Settings = () => {
       }
     } else {
       const { error } = await supabase
-        .from('permissoes_assistentes')
+        .from('gov_ai.permissoes_assistentes')
         .insert({ user_id: selectedUser, assistente_id: assistantId });
 
       if (!error) {
@@ -100,7 +100,7 @@ const Settings = () => {
 
       if (data.user) {
         await supabase
-          .from('perfis')
+          .from('gov_ai.perfis')
           .update({ role: newUser.role, ativo: true, nome_completo: newUser.nome })
           .eq('id', data.user.id);
       }

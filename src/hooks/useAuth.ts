@@ -11,7 +11,7 @@ export function useAuth() {
   const fetchProfile = useCallback(async (userId: string) => {
     try {
       const { data, error } = await supabase
-        .from('perfis')
+        .from('gov_ai.perfis')
         .select('id, email, nome_completo, role, ativo, senha_temporaria, created_at')
         .eq('id', userId)
         .single();
