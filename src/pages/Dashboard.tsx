@@ -173,7 +173,7 @@ const Dashboard = () => {
       <main className="flex-1 p-8 overflow-y-auto">
         <header className="mb-8">
           <h1 className="text-3xl font-bold text-[#F8F9FA] font-sora">Dashboard Institucional</h1>
-          <p className="text-[#F8F9FA]/60">Bem-vindo, {profile?.nome_completo}. Aqui está o resumo da sua atividade.</p>
+          <p className="text-[#F8F9FA]/60">Bem-vindo, {profile?.nome}. Aqui está o resumo da sua atividade.</p>
         </header>
 
         {loading ? (

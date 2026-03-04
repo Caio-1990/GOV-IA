@@ -63,7 +63,7 @@ const Sidebar = () => {
       <div className="p-4 border-t border-[#2D6A4F]/20">
         <div className="bg-[#1A2F5A]/20 rounded-2xl p-4 mb-4">
           <p className="text-[10px] uppercase tracking-widest text-[#F8F9FA]/40 mb-1">Usuário</p>
-          <p className="text-sm font-bold text-[#F8F9FA] truncate">{profile?.nome_completo}</p>
+          <p className="text-sm font-bold text-[#F8F9FA] truncate">{profile?.nome}</p>
           <p className="text-[11px] text-[#D4A017] capitalize">{profile?.role}</p>
         </div>
         <button

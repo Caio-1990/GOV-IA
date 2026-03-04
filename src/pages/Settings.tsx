@@ -33,7 +33,7 @@ const Settings = () => {
 
   const fetchAdminData = async () => {
     setLoading(true);
-    const { data: usersData } = await supabase.from('perfis').select('*').order('nome_completo');
+    const { data: usersData } = await supabase.from('perfis').select('*').order('nome');
     const { data: assistantsData } = await supabase.from('assistentes').select('*').eq('ativo', true).order('nome');
 
     if (usersData) setUsers(usersData);
@@ -101,7 +101,7 @@ const Settings = () => {
       if (data.user) {
         await supabase
           .from('perfis')
-          .update({ role: newUser.role, ativo: true, nome_completo: newUser.nome })
+          .update({ role: newUser.role, ativo: true, nome: newUser.nome })
           .eq('id', data.user.id);
       }
 
@@ -147,7 +147,7 @@ const Settings = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-1">
                   <label className="text-xs text-[#F8F9FA]/40">Nome Completo</label>
-                  <p className="text-[#F8F9FA] font-medium">{profile?.nome_completo}</p>
+                  <p className="text-[#F8F9FA] font-medium">{profile?.nome}</p>
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs text-[#F8F9FA]/40">E-mail Institucional</label>
@@ -240,7 +240,7 @@ const Settings = () => {
                       <option value="">Escolha um servidor...</option>
                       {users.map((u) => (
                         <option key={u.id} value={u.id}>
-                          {u.nome_completo} ({u.email})
+                          {u.nome} ({u.email})
                         </option>
                       ))}
                     </select>

@@ -12,7 +12,7 @@ export function useAuth() {
     try {
       const { data, error } = await supabase
         .from('perfis')
-        .select('id, email, nome_completo, role, ativo, senha_temporaria, created_at')
+        .select('id, email, nome, role, ativo, senha_temporaria, created_at')
         .eq('id', userId)
         .single();
 

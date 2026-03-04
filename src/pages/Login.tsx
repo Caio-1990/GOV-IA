@@ -48,7 +48,7 @@ const Login = () => {
 
       const { data: profile, error: profileError } = await supabase
         .from('perfis')
-        .select('id, nome_completo, email, role, ativo, senha_temporaria')
+        .select('id, nome, email, role, ativo, senha_temporaria')
         .eq('id', data.user.id)
         .single();
 

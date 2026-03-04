@@ -60,7 +60,7 @@ const Admin = () => {
                     {users.map((user) => (
                       <tr key={user.id} className="text-sm">
                         <td className="py-4">
-                          <p className="font-bold text-[#F8F9FA]">{user.nome_completo}</p>
+                          <p className="font-bold text-[#F8F9FA]">{user.nome}</p>
                           <p className="text-xs text-[#F8F9FA]/40">{user.email}</p>
                         </td>
                         <td className="py-4">
