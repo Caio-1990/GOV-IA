@@ -1,132 +1,210 @@
-"use client";
-
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Sidebar from '@/components/Sidebar';
-import { GovCard } from '@/components/ui/GovCard';
-import { GovButton } from '@/components/ui/GovButton';
-import { Lock } from 'lucide-react';
-import { toast } from 'sonner';
-import { supabase } from '@/lib/supabase';
-import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '../lib/supabase';
+import { Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react';
 
-const AlterarSenha = () => {
-  const { user, refreshProfile } = useAuth();
+export default function AlterarSenha() {
   const navigate = useNavigate();
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [senhaAtual, setSenhaAtual] = useState('');
+  const [novaSenha, setNovaSenha] = useState('');
+  const [confirmarSenha, setConfirmarSenha] = useState('');
+  const [mostrarSenhaAtual, setMostrarSenhaAtual] = useState(false);
+  const [mostrarNovaSenha, setMostrarNovaSenha] = useState(false);
+  const [mostrarConfirmarSenha, setMostrarConfirmarSenha] = useState(false);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [sucesso, setSucesso] = useState('');
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!user) {
-      console.warn('[AlterarSenha] Submit ignorado: usuário não definido.');
+  // ✅ REMOVEMOS O useEffect QUE CAUSAVA O PROBLEMA
+  // O componente agora só busca dados quando o usuário SUBMETE o formulário
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErro('');
+    setSucesso('');
+
+    // Validações
+    if (novaSenha !== confirmarSenha) {
+      setErro('As senhas não coincidem');
       return;
     }
 
-    if (password.length < 8) {
-      toast.error('A senha precisa ter pelo menos 8 caracteres.');
+    if (novaSenha.length < 6) {
+      setErro('A nova senha deve ter no mínimo 6 caracteres');
       return;
     }
 
-    if (password !== confirmPassword) {
-      toast.error('As senhas não coincidem.');
-      return;
-    }
-
-    setIsSubmitting(true);
-    console.log('[AlterarSenha] Iniciando troca de senha para userId:', user.id);
+    setCarregando(true);
 
     try {
-      // 1) Atualiza a senha no Supabase Auth
-      const { data: authData, error: authError } = await supabase.auth.updateUser({ password });
-      if (authError) {
-        console.error('[AlterarSenha] Erro no Auth:', authError.message, authError);
-        throw authError;
+      // 1. Verificar senha atual (fazendo login)
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user?.email) {
+        throw new Error('Usuário não encontrado');
       }
-      console.log('[AlterarSenha] Senha do Auth atualizada.', authData?.user?.id ? 'OK' : '');
 
-      // 2) Atualiza o perfil (gov_ai.perfis) para remover a flag de senha temporária
-      const { data: updateData, error: profileError } = await supabase
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: senhaAtual,
+      });
+
+      if (signInError) {
+        setErro('Senha atual incorreta');
+        setCarregando(false);
+        return;
+      }
+
+      // 2. Atualizar para a nova senha
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: novaSenha,
+      });
+
+      if (updateError) throw updateError;
+
+      // 3. Remover flag de senha temporária
+      const { error: dbError } = await supabase
         .from('perfis')
         .update({ senha_temporaria: false })
-        .eq('id', user.id)
-        .select('id, senha_temporaria');
+        .eq('id', user.id);
 
-      if (profileError) {
-        console.error('[AlterarSenha] Erro ao atualizar perfil (RLS/rede):', profileError.message, profileError);
-        toast.error(`Falha ao atualizar perfil: ${profileError.message}. Verifique as políticas RLS.`);
-        return;
-      }
+      if (dbError) throw dbError;
 
-      const updated = Array.isArray(updateData) ? updateData[0] : updateData;
-      if (!updated || (updated as { senha_temporaria?: boolean }).senha_temporaria !== false) {
-        console.warn('[AlterarSenha] UPDATE não retornou linha com senha_temporaria=false.', updateData);
-        toast.error('Perfil não foi atualizado. Tente novamente ou contate o suporte.');
-        return;
-      }
-      console.log('[AlterarSenha] Perfil atualizado com sucesso.');
+      setSucesso('Senha alterada com sucesso!');
+      
+      // Aguardar 2 segundos e redirecionar
+      setTimeout(() => {
+        navigate('/dashboard');
+      }, 2000);
 
-      toast.success('Senha atualizada com sucesso!');
-
-      // 3) Atualiza o estado do perfil no cliente e redireciona (evita full reload e loop)
-      await refreshProfile(user.id);
-      navigate('/dashboard', { replace: true });
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Ocorreu um erro inesperado.';
-      console.error('[AlterarSenha] Erro ao alterar senha:', error);
-      toast.error(message);
+    } catch (error: any) {
+      console.error('Erro ao alterar senha:', error);
+      setErro(error.message || 'Erro ao alterar senha');
     } finally {
-      setIsSubmitting(false);
+      setCarregando(false);
     }
-  };
-
-  if (!user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#050B17]">
-        <p className="text-[#F8F9FA]">Carregando sessão...</p>
-      </div>
-    );
   }
 
   return (
-    <div className="flex min-h-screen bg-[#050B17]">
-      <Sidebar />
-      <main className="flex-1 flex items-center justify-center p-6">
-        <GovCard title="Altere sua senha temporária" icon={<Lock className="w-5 h-5" />}>
-          <p className="text-sm text-[#F8F9FA]/60 mb-6">
-            Por segurança, toda senha criada pelo administrador precisa ser trocada no primeiro acesso.
-          </p>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1">
-              <label className="text-xs text-[#F8F9FA]/60">Nova senha</label>
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
+        
+        <button
+          onClick={() => navigate('/dashboard')}
+          className="flex items-center gap-2 text-gray-600 hover:text-gray-800 mb-6"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Voltar
+        </button>
+
+        <div className="text-center mb-8">
+          <div className="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Lock className="w-8 h-8 text-blue-600" />
+          </div>
+          <h1 className="text-2xl font-bold text-gray-800">Alterar Senha</h1>
+          <p className="text-gray-600 mt-2">Digite sua senha atual e escolha uma nova senha</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          
+          {/* Senha Atual */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Senha Atual
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
               <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="w-full rounded-2xl border border-[#2D6A4F]/40 bg-[#0F1625]/60 px-4 py-3 text-[#F8F9FA] focus:outline-none focus:border-[#D4A017] transition"
-                minLength={8}
+                type={mostrarSenhaAtual ? 'text' : 'password'}
+                value={senhaAtual}
+                onChange={(e) => setSenhaAtual(e.target.value)}
+                className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 required
               />
+              <button
+                type="button"
+                onClick={() => setMostrarSenhaAtual(!mostrarSenhaAtual)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                {mostrarSenhaAtual ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              </button>
             </div>
-            <div className="space-y-1">
-              <label className="text-xs text-[#F8F9FA]/60">Confirme a nova senha</label>
+          </div>
+
+          {/* Nova Senha */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Nova Senha
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
               <input
-                type="password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                className="w-full rounded-2xl border border-[#2D6A4F]/40 bg-[#0F1625]/60 px-4 py-3 text-[#F8F9FA] focus:outline-none focus:border-[#D4A017] transition"
+                type={mostrarNovaSenha ? 'text' : 'password'}
+                value={novaSenha}
+                onChange={(e) => setNovaSenha(e.target.value)}
+                className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 required
+                minLength={6}
               />
+              <button
+                type="button"
+                onClick={() => setMostrarNovaSenha(!mostrarNovaSenha)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                {mostrarNovaSenha ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              </button>
             </div>
-            <GovButton type="submit" className="w-full" isLoading={isSubmitting}>
-              Confirmar nova senha
-            </GovButton>
-          </form>
-        </GovCard>
-      </main>
+          </div>
+
+          {/* Confirmar Senha */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Confirmar Nova Senha
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <input
+                type={mostrarConfirmarSenha ? 'text' : 'password'}
+                value={confirmarSenha}
+                onChange={(e) => setConfirmarSenha(e.target.value)}
+                className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                required
+                minLength={6}
+              />
+              <button
+                type="button"
+                onClick={() => setMostrarConfirmarSenha(!mostrarConfirmarSenha)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              >
+                {mostrarConfirmarSenha ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Mensagens */}
+          {erro && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+              {erro}
+            </div>
+          )}
+
+          {sucesso && (
+            <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg">
+              {sucesso}
+            </div>
+          )}
+
+          {/* Botão */}
+          <button
+            type="submit"
+            disabled={carregando}
+            className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {carregando ? 'Alterando...' : 'Alterar Senha'}
+          </button>
+
+        </form>
+      </div>
     </div>
   );
-};
-
-export default AlterarSenha;
+}

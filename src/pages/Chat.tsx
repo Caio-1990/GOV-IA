@@ -9,7 +9,7 @@ import DocumentManager, { type UploadedDocument } from '@/components/DocumentMan
 import { Send, Plus, MessageSquare, ChevronLeft, Bot } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn, isValidUuid } from '@/lib/utils';
 
 const N8N_WEBHOOK_URL = import.meta.env.VITE_N8N_WEBHOOK_URL;
 const N8N_DOCUMENT_URL = import.meta.env.VITE_N8N_DOCUMENT_URL;
@@ -183,6 +183,22 @@ const Chat = () => {
     setMessages((prev) => [...prev, msgOtimista]);
     setIsTyping(true);
 
+    // Só chama o n8n se todos os IDs forem UUIDs válidos (evita Erro 500 por string vazia no banco)
+    const conversationIdValid = isValidUuid(conversationId);
+    const assistantIdValid = isValidUuid(assistant?.id);
+    const userIdValid = isValidUuid(profile?.id);
+    if (!conversationIdValid || !assistantIdValid || !userIdValid) {
+      console.error('[Chat] Webhook não chamado: IDs inválidos ou vazios.', {
+        conversationId: conversationIdValid,
+        assistente_id: assistantIdValid,
+        user_id: userIdValid,
+      });
+      toast.error('Dados da conversa inválidos. Tente iniciar uma nova conversa.');
+      setIsTyping(false);
+      setIsSending(false);
+      return;
+    }
+
     try {
       // SE tem documentos → usa webhook de documentos
       if (documents.length > 0 && N8N_DOCUMENT_URL) {
@@ -199,7 +215,7 @@ const Chat = () => {
           body: JSON.stringify({
             conversa_id: conversationId,
             assistente_id: assistant.id,
-            user_id: profile?.id,
+            user_id: profile!.id,
             modelo: selectedModel,
             instrucao: userMessage || 'Analise este documento',
             arquivos,
@@ -207,46 +223,47 @@ const Chat = () => {
         });
 
         if (!response.ok) {
-          toast.error('Erro ao processar documento.');
+          console.error('[Chat] Webhook documentos falhou:', response.status, await response.text().catch(() => ''));
+          toast.error('Erro ao processar documento. Tente novamente.');
         }
-
         setDocuments([]);
-
       } else {
         // SE não tem documentos → usa webhook de chat normal
         if (!N8N_WEBHOOK_URL) {
           toast.error('Webhook não configurado.');
-          setIsSending(false);
-          return;
-        }
-
-        const response = await fetch(N8N_WEBHOOK_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            conversa_id: conversationId,
-            assistente_id: assistant.id,
-            user_id: profile?.id,
-            mensagem: userMessage,
-            modelo: selectedModel,
-          }),
-        });
-
-        if (!response.ok) {
-          toast.error('Erro ao enviar mensagem.');
           setIsTyping(false);
           setIsSending(false);
           return;
         }
 
-        // Busca mensagens após resposta do webhook
-        await fetchMessages(conversationId!);
-      }
+        try {
+          const response = await fetch(N8N_WEBHOOK_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              conversa_id: conversationId,
+              assistente_id: assistant.id,
+              user_id: profile!.id,
+              mensagem: userMessage,
+              modelo: selectedModel,
+            }),
+          });
 
+          if (!response.ok) {
+            const body = await response.text().catch(() => '');
+            console.error('[Chat] Webhook n8n falhou:', response.status, body);
+            toast.error('Erro ao enviar mensagem. Tente novamente.');
+            return;
+          }
+          await fetchMessages(conversationId);
+        } catch (webhookErr) {
+          console.error('[Chat] Erro ao contatar webhook n8n:', webhookErr);
+          toast.error('Erro ao contatar o assistente. Tente novamente.');
+        }
+      }
     } catch (err) {
-      console.error('Erro no envio:', err);
+      console.error('[Chat] Erro no envio:', err);
       toast.error('Erro ao contatar o assistente.');
-      setIsTyping(false);
     } finally {
       setIsTyping(false);
       setIsSending(false);

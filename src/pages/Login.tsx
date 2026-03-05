@@ -23,28 +23,8 @@ const Login = () => {
 
       if (error) throw error;
 
-      try {
-        const accessToken = (data.session as any)?.access_token;
-        const webhook = import.meta.env.VITE_N8N_WEBHOOK_URL;
-        if (webhook) {
-          fetch(webhook, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-            },
-            body: JSON.stringify({
-              action: 'login',
-              user_id: data.user.id,
-              user_agent: navigator.userAgent,
-            }),
-          }).catch(() => {
-            // não bloquear o fluxo de login se o webhook falhar
-          });
-        }
-      } catch {
-        // ignore
-      }
+      // Não chamamos o webhook gov-ai-chat no login: esse webhook é para chat (exige conversa/assistente).
+      // Chamá-lo aqui gera Erro 500 e pode travar a tela. Para auditoria de login, use um webhook dedicado (ex.: VITE_N8N_LOGIN_WEBHOOK_URL).
 
       const { data: profileData, error: profileError } = await supabase
         .from('perfis')

@@ -7,6 +7,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
+    detectSessionInUrl: true,
+    // Não especificamos 'lock' - deixa o padrão do Supabase
   },
   db: {
     schema: 'gov_ai'
