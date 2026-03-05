@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import Login from './Login';
 
 const Index = () => {
-  const { user, profile, loading } = useAuth();
+  const { user, loading } = useAuth();
 
   const hasKeys = !!import.meta.env.VITE_SUPABASE_ANON_KEY;
 
@@ -29,19 +29,8 @@ const Index = () => {
     );
   }
 
-  // Sem usuário: mostra Login na mesma rota (evita loop de redirect / → /login → /)
   if (!user) {
     return <Login />;
-  }
-
-  // Se tem senha temporária, vai para alterar senha
-  if (profile?.senha_temporaria) {
-    return <Navigate to="/alterar-senha" replace />;
-  }
-
-  // Se é admin, vai para admin, senão vai para assistentes
-  if (profile?.perfil === 'admin') {
-    return <Navigate to="/admin" replace />;
   }
 
   return <Navigate to="/assistentes" replace />;

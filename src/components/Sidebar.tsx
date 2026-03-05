@@ -5,8 +5,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Bot, 
-  Settings, 
-  ShieldCheck, 
   LogOut,
   Shield
 } from 'lucide-react';
@@ -20,12 +18,7 @@ const Sidebar = () => {
   const menuItems = [
     { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
     { icon: Bot, label: 'Assistentes', path: '/assistentes' },
-    { icon: Settings, label: 'Configurações', path: '/configuracoes' },
   ];
-
-  if (profile?.perfil === 'admin') {
-    menuItems.splice(2, 0, { icon: ShieldCheck, label: 'Administração', path: '/admin' });
-  }
 
   return (
     <aside className="w-64 shrink-0 bg-[#0B1221] border-r border-[#2D6A4F]/30 flex flex-col h-screen sticky top-0">

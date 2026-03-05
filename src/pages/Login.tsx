@@ -23,12 +23,9 @@ const Login = () => {
 
       if (error) throw error;
 
-      // Não chamamos o webhook gov-ai-chat no login: esse webhook é para chat (exige conversa/assistente).
-      // Chamá-lo aqui gera Erro 500 e pode travar a tela. Para auditoria de login, use um webhook dedicado (ex.: VITE_N8N_LOGIN_WEBHOOK_URL).
-
       const { data: profileData, error: profileError } = await supabase
         .from('perfis')
-        .select('id, nome, email, perfil, ativo, senha_temporaria')
+        .select('id, nome, email, perfil, ativo')
         .eq('id', data.user.id)
         .single();
 
@@ -40,18 +37,8 @@ const Login = () => {
         return;
       }
 
-      if (profileData.senha_temporaria) {
-        toast.error('Você precisa atualizar a senha temporária antes de continuar.');
-        navigate('/alterar-senha');
-        return;
-      }
-
       toast.success('Bem-vindo ao Gov IA!');
-      if (profileData.perfil === 'admin') {
-        navigate('/admin');
-      } else {
-        navigate('/assistentes');
-      }
+      navigate('/assistentes');
     } catch (error: any) {
       toast.error(error.message || 'Erro ao entrar no sistema.');
     } finally {
