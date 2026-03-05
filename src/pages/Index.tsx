@@ -14,7 +14,7 @@ const Index = () => {
         <AlertTriangle className="w-16 h-16 text-[#D4A017] mb-4" />
         <h1 className="text-2xl font-bold mb-2">Configuração Necessária</h1>
         <p className="text-[#F8F9FA]/60 max-w-md">
-          As chaves do Supabase não foram detectadas. Certifique-se de que o arquivo <code className="bg-white/10 px-2 py-1 rounded">.env.local</code> foi criado corretamente e reinicie o servidor.
+          As chaves do Supabase não foram detectadas.
         </p>
       </div>
     );
@@ -22,18 +22,15 @@ const Index = () => {
 
   if (loading) {
     return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#1C1C1E]">
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#050B17]">
         <div className="w-12 h-12 border-4 border-[#D4A017] border-t-transparent rounded-full animate-spin mb-4"></div>
-        <p className="text-[#D4A017] font-bold animate-pulse tracking-widest text-xs uppercase">Iniciando Gov IA...</p>
+        <p className="text-[#D4A017] font-bold animate-pulse tracking-widest text-xs uppercase">Verificando Acesso...</p>
       </div>
     );
   }
 
-  if (!user) {
-    return <Login />;
-  }
-
-  return <Navigate to="/assistentes" replace />;
+  // Se não tem usuário, mostra login. Se tem, vai para assistentes.
+  return user ? <Navigate to="/assistentes" replace /> : <Login />;
 };
 
 export default Index;
