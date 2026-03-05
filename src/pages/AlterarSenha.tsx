@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 
 const AlterarSenha = () => {
-  const { user, refreshProfile } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -34,36 +34,26 @@ const AlterarSenha = () => {
     setIsSubmitting(true);
 
     try {
+      // Atualiza a senha no Auth
       const { error: authError } = await supabase.auth.updateUser({ password });
+      if (authError) throw authError;
 
-      if (authError) {
-        toast.error('Não foi possível atualizar a senha.');
-        return;
-      }
-
+      // Atualiza o perfil para remover senha temporária
       const { error: profileError } = await supabase
         .from('perfis')
         .update({ senha_temporaria: false })
         .eq('id', user.id);
 
-      if (profileError) {
-        toast.error('Não foi possível registrar a nova senha.');
-        return;
-      }
-
-      const updatedProfile = await refreshProfile?.(user.id);
-
-      if (updatedProfile?.senha_temporaria) {
-        toast.warning('Ainda precisamos confirmar a troca de senha. Tente novamente.');
-        return;
-      }
+      if (profileError) throw profileError;
 
       toast.success('Senha atualizada com sucesso!');
-      navigate('/dashboard', { replace: true });
+      
+      // Força reload da página para recarregar o perfil
+      window.location.href = '/dashboard';
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Erro ao alterar senha:', error);
-      toast.error('Ocorreu um erro inesperado.');
+      toast.error(error.message || 'Ocorreu um erro inesperado.');
     } finally {
       setIsSubmitting(false);
     }

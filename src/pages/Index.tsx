@@ -19,29 +19,31 @@ const Index = () => {
     );
   }
 
-  if (!loading) {
-    if (user) {
-      if (profile?.senha_temporaria) {
-        return <Navigate to="/alterar-senha" replace />;
-      }
+  if (loading) {
+    return (
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#1C1C1E]">
+        <div className="w-12 h-12 border-4 border-[#D4A017] border-t-transparent rounded-full animate-spin mb-4"></div>
+        <p className="text-[#D4A017] font-bold animate-pulse tracking-widest text-xs uppercase">Iniciando Gov IA...</p>
+      </div>
+    );
+  }
 
-      return profile?.perfil === 'admin' ? (
-        <Navigate to="/admin" replace />
-      ) : (
-        <Navigate to="/assistentes" replace />
-      );
-    }
+  // Se não tem usuário, vai para login
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
 
+  // Se tem senha temporária, vai para alterar senha
+  if (profile?.senha_temporaria) {
+    return <Navigate to="/alterar-senha" replace />;
+  }
 
+  // Se é admin, vai para admin, senão vai para assistentes
+  if (profile?.perfil === 'admin') {
+    return <Navigate to="/admin" replace />;
+  }
 
-  return (
-    <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#1C1C1E]">
-      <div className="w-12 h-12 border-4 border-[#D4A017] border-t-transparent rounded-full animate-spin mb-4"></div>
-      <p className="text-[#D4A017] font-bold animate-pulse tracking-widest text-xs uppercase">Iniciando Gov IA...</p>
-    </div>
-  );
+  return <Navigate to="/assistentes" replace />;
 };
 
 export default Index;
