@@ -21,6 +21,10 @@ const Index = () => {
 
   if (!loading) {
     if (user) {
+      if (profile?.senha_temporaria) {
+        return <Navigate to="/alterar-senha" replace />;
+      }
+
       return profile?.perfil === 'admin' ? (
         <Navigate to="/admin" replace />
       ) : (
@@ -29,6 +33,8 @@ const Index = () => {
     }
     return <Navigate to="/login" replace />;
   }
+
+
 
   return (
     <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#1C1C1E]">

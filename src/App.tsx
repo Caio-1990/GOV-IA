@@ -31,8 +31,8 @@ const ProtectedRoute = ({ children, adminOnly = false }: { children: ReactNode; 
     return <Navigate to="/alterar-senha" replace state={{ from: location }} />;
   }
 
-  // Se o usuário já estiver na rota de troca de senha e não tiver senha temporária, envia para o dashboard
-  if (!profile?.senha_temporaria && location.pathname === '/alterar-senha') {
+  // Se o usuário já estiver na rota de troca de senha e o perfil já estiver carregado sem senha temporária, envia para o dashboard
+  if (profile && !profile.senha_temporaria && location.pathname === '/alterar-senha') {
     return <Navigate to="/dashboard" replace />;
   }
 

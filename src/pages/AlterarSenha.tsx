@@ -51,9 +51,16 @@ const AlterarSenha = () => {
         return;
       }
 
-      await refreshProfile?.(user.id);
+      const updatedProfile = await refreshProfile?.(user.id);
+
+      if (updatedProfile?.senha_temporaria) {
+        toast.warning('Ainda precisamos confirmar a troca de senha. Tente novamente.');
+        return;
+      }
+
       toast.success('Senha atualizada com sucesso!');
-      navigate('/dashboard');
+      navigate('/dashboard', { replace: true });
+
     } catch (error) {
       console.error('Erro ao alterar senha:', error);
       toast.error('Ocorreu um erro inesperado.');
