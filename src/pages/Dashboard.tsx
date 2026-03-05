@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
 import { GovCard } from '@/components/ui/GovCard';
 import { supabase } from '@/lib/supabase';
@@ -43,7 +44,7 @@ const parseLogDetails = (details?: string) => {
 };
 
 const Dashboard = () => {
-  const { profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const [stats, setStats] = useState({
     totalConversas: 0,
     totalMensagens: 0,
@@ -56,8 +57,14 @@ const Dashboard = () => {
   useEffect(() => {
     if (profile?.id) {
       fetchDashboardData(profile.id);
+    } else if (authLoading === false && !profile?.id) {
+      setLoading(false);
     }
-  }, [profile?.id]);
+  }, [profile?.id, authLoading]);
+
+  if (!authLoading && !user) {
+    return <Navigate to="/" replace />;
+  }
 
   const fetchAuditLogs = async (userId: string) => {
     try {

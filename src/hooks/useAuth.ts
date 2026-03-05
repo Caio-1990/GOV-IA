@@ -39,10 +39,14 @@ export function useAuth() {
     return null;
   }, []);
 
-  const refreshProfile = useCallback(async (userId?: string) => {
-    if (!userId) return null;
-    return fetchProfile(userId);
-  }, [fetchProfile]);
+  const refreshProfile = useCallback(
+    async (userId?: string) => {
+      const id = userId ?? user?.id;
+      if (!id) return null;
+      return fetchProfile(id);
+    },
+    [fetchProfile, user?.id]
+  );
 
   useEffect(() => {
     let mounted = true;

@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 
 const AlterarSenha = () => {
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -19,7 +19,10 @@ const AlterarSenha = () => {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!user) return;
+    if (!user) {
+      console.warn('[AlterarSenha] Submit ignorado: usuário não definido.');
+      return;
+    }
 
     if (password.length < 8) {
       toast.error('A senha precisa ter pelo menos 8 caracteres.');
@@ -32,28 +35,47 @@ const AlterarSenha = () => {
     }
 
     setIsSubmitting(true);
+    console.log('[AlterarSenha] Iniciando troca de senha para userId:', user.id);
 
     try {
-      // Atualiza a senha no Auth
-      const { error: authError } = await supabase.auth.updateUser({ password });
-      if (authError) throw authError;
+      // 1) Atualiza a senha no Supabase Auth
+      const { data: authData, error: authError } = await supabase.auth.updateUser({ password });
+      if (authError) {
+        console.error('[AlterarSenha] Erro no Auth:', authError.message, authError);
+        throw authError;
+      }
+      console.log('[AlterarSenha] Senha do Auth atualizada.', authData?.user?.id ? 'OK' : '');
 
-      // Atualiza o perfil para remover senha temporária
-      const { error: profileError } = await supabase
+      // 2) Atualiza o perfil (gov_ai.perfis) para remover a flag de senha temporária
+      const { data: updateData, error: profileError } = await supabase
         .from('perfis')
         .update({ senha_temporaria: false })
-        .eq('id', user.id);
+        .eq('id', user.id)
+        .select('id, senha_temporaria');
 
-      if (profileError) throw profileError;
+      if (profileError) {
+        console.error('[AlterarSenha] Erro ao atualizar perfil (RLS/rede):', profileError.message, profileError);
+        toast.error(`Falha ao atualizar perfil: ${profileError.message}. Verifique as políticas RLS.`);
+        return;
+      }
+
+      const updated = Array.isArray(updateData) ? updateData[0] : updateData;
+      if (!updated || (updated as { senha_temporaria?: boolean }).senha_temporaria !== false) {
+        console.warn('[AlterarSenha] UPDATE não retornou linha com senha_temporaria=false.', updateData);
+        toast.error('Perfil não foi atualizado. Tente novamente ou contate o suporte.');
+        return;
+      }
+      console.log('[AlterarSenha] Perfil atualizado com sucesso.');
 
       toast.success('Senha atualizada com sucesso!');
-      
-      // Força reload da página para recarregar o perfil
-      window.location.href = '/dashboard';
 
-    } catch (error: any) {
-      console.error('Erro ao alterar senha:', error);
-      toast.error(error.message || 'Ocorreu um erro inesperado.');
+      // 3) Atualiza o estado do perfil no cliente e redireciona (evita full reload e loop)
+      await refreshProfile(user.id);
+      navigate('/dashboard', { replace: true });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Ocorreu um erro inesperado.';
+      console.error('[AlterarSenha] Erro ao alterar senha:', error);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }

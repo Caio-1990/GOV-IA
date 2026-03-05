@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { AlertTriangle } from 'lucide-react';
+import Login from './Login';
 
 const Index = () => {
   const { user, profile, loading } = useAuth();
@@ -28,9 +29,9 @@ const Index = () => {
     );
   }
 
-  // Se não tem usuário, vai para login
+  // Sem usuário: mostra Login na mesma rota (evita loop de redirect / → /login → /)
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Login />;
   }
 
   // Se tem senha temporária, vai para alterar senha
