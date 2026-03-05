@@ -5,14 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
-import Cadastro from "./pages/Cadastro";
 import Dashboard from "./pages/Dashboard";
-import Assistants from "./pages/Assistants";
-import Chat from "./pages/Chat";
 import Admin from "./pages/Admin";
-import Settings from "./pages/Settings";
 import AlterarSenha from "./pages/AlterarSenha";
-import NotFound from "./pages/NotFound";
 import { useAuth } from "./hooks/useAuth";
 
 const queryClient = new QueryClient();
@@ -31,10 +26,12 @@ const ProtectedRoute = ({ children, adminOnly = false }: { children: ReactNode; 
 
   if (!user) return <Navigate to="/login" replace />;
 
+  // Se for o primeiro acesso, obriga a ir para a página de troca de senha
   if (profile?.senha_temporaria && location.pathname !== "/alterar-senha") {
     return <Navigate to="/alterar-senha" replace />;
   }
 
+  // Se for página de admin e o usuário não for admin, volta pro dashboard
   if (adminOnly && profile?.perfil !== "admin") {
     return <Navigate to="/dashboard" replace />;
   }
@@ -48,65 +45,27 @@ const App = () => (
       <Toaster position="top-right" theme="dark" richColors />
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Index />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/cadastro" element={<Cadastro />} />
+          
+          <Route path="/dashboard" element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          } />
 
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/admin" element={
+            <ProtectedRoute adminOnly>
+              <Admin />
+            </ProtectedRoute>
+          } />
 
-          <Route
-            path="/assistentes"
-            element={
-              <ProtectedRoute>
-                <Assistants />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/alterar-senha" element={
+            <ProtectedRoute>
+              <AlterarSenha />
+            </ProtectedRoute>
+          } />
 
-          <Route
-            path="/chat/:assistantId"
-            element={
-              <ProtectedRoute>
-                <Chat />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute adminOnly>
-                <Admin />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/configuracoes"
-            element={
-              <ProtectedRoute>
-                <Settings />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/alterar-senha"
-            element={
-              <ProtectedRoute>
-                <AlterarSenha />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route path="*" element={<NotFound />} />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
     </TooltipProvider>

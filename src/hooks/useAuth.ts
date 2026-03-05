@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 export function useAuth() {
   const [user, setUser] = useState<any>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
@@ -17,21 +17,22 @@ export function useAuth() {
         .single();
 
       if (error) {
-        console.error('Erro ao buscar perfil:', error);
+        console.error('Erro ao buscar perfil:', error.message);
         return null;
       }
 
       if (data) {
-        const normalized: Profile = {
+        // Alinhando os dados do banco com o que o App espera
+        const normalized = {
           ...data,
-          perfil: (data.perfil ?? 'usuario') as Profile['perfil'],
-          senha_temporaria: data.senha_temporaria ?? true,
+          role: data.perfil, // Mapeia 'perfil' para 'role' para manter compatibilidade
+          senha_temporaria: data.senha_temporaria ?? false
         };
         setProfile(normalized);
         return normalized;
       }
     } catch (err) {
-      console.error('Erro ao buscar perfil:', err);
+      console.error('Erro inesperado:', err);
     }
     return null;
   }, []);
@@ -41,16 +42,11 @@ export function useAuth() {
 
     const init = async () => {
       try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
+        const { data: { session } } = await supabase.auth.getSession();
         if (session && mounted) {
           setUser(session.user);
           await fetchProfile(session.user.id);
         }
-      } catch (err) {
-        console.error('Erro ao buscar sessão:', err);
       } finally {
         if (mounted) setLoading(false);
       }
@@ -58,9 +54,8 @@ export function useAuth() {
 
     init();
 
-    const handleAuthChange = async (_event: string, session: any) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!mounted) return;
-
       if (session) {
         setUser(session.user);
         await fetchProfile(session.user.id);
@@ -68,13 +63,8 @@ export function useAuth() {
         setUser(null);
         setProfile(null);
       }
-
-      if (mounted) setLoading(false);
-    };
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(handleAuthChange);
+      setLoading(false);
+    });
 
     return () => {
       mounted = false;
@@ -83,36 +73,9 @@ export function useAuth() {
   }, [fetchProfile]);
 
   const signOut = async () => {
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const accessToken = (session as any)?.access_token;
-      const webhook = import.meta.env.VITE_N8N_WEBHOOK_URL;
-
-      if (webhook) {
-        fetch(webhook, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          },
-          body: JSON.stringify({
-            action: 'logout',
-            user_id: profile?.id,
-            user_agent: navigator.userAgent,
-          }),
-        }).catch(() => {
-          // Não bloquear o logout por falha de envio ao webhook
-        });
-      }
-    } catch (err) {
-      console.error('Erro preparando evento de logout:', err);
-    }
-
     await supabase.auth.signOut();
     navigate('/login');
   };
 
-  return { user, profile, loading, signOut, refreshProfile: fetchProfile };
+  return { user, profile, loading, signOut };
 }
