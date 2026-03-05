@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { supabase, type Profile } from '@/lib/supabase';
 import { useNavigate } from 'react-router-dom';
 
 export function useAuth() {
-  const [user, setUser] = useState<any>(null);
-  const [profile, setProfile] = useState<any | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<(Profile & { role: Profile['perfil'] }) | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
@@ -22,31 +23,46 @@ export function useAuth() {
       }
 
       if (data) {
-        // Alinhando os dados do banco com o que o App espera
         const normalized = {
           ...data,
-          role: data.perfil, // Mapeia 'perfil' para 'role' para manter compatibilidade
-          senha_temporaria: data.senha_temporaria ?? false
-        };
+          role: data.perfil,
+          senha_temporaria: data.senha_temporaria ?? true
+        } satisfies Profile & { role: Profile['perfil'] };
+
         setProfile(normalized);
         return normalized;
       }
     } catch (err) {
-      console.error('Erro inesperado:', err);
+      console.error('Erro inesperado ao buscar perfil:', err);
     }
+
     return null;
   }, []);
+
+  const refreshProfile = useCallback(async (userId?: string) => {
+    if (!userId) return null;
+    return fetchProfile(userId);
+  }, [fetchProfile]);
 
   useEffect(() => {
     let mounted = true;
 
     const init = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session && mounted) {
-          setUser(session.user);
-          await fetchProfile(session.user.id);
+        const { data } = await supabase.auth.getSession();
+        const sessionUser = data.session?.user ?? null;
+
+        if (!mounted) return;
+
+        if (sessionUser) {
+          setUser(sessionUser);
+          await fetchProfile(sessionUser.id);
+        } else {
+          setUser(null);
+          setProfile(null);
         }
+      } catch (err) {
+        console.error('Erro ao iniciar sessão:', err);
       } finally {
         if (mounted) setLoading(false);
       }
@@ -54,21 +70,26 @@ export function useAuth() {
 
     init();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!mounted) return;
-      if (session) {
-        setUser(session.user);
-        await fetchProfile(session.user.id);
-      } else {
-        setUser(null);
-        setProfile(null);
+      try {
+        if (session?.user) {
+          setUser(session.user);
+          await fetchProfile(session.user.id);
+        } else {
+          setUser(null);
+          setProfile(null);
+        }
+      } catch (err) {
+        console.error('Erro ao reagir ao estado de auth:', err);
+      } finally {
+        if (mounted) setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+      listener.subscription.unsubscribe();
     };
   }, [fetchProfile]);
 
@@ -77,5 +98,5 @@ export function useAuth() {
     navigate('/login');
   };
 
-  return { user, profile, loading, signOut };
+  return { user, profile, loading, signOut, refreshProfile };
 }

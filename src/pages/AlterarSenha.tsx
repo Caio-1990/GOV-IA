@@ -33,30 +33,33 @@ const AlterarSenha = () => {
 
     setIsSubmitting(true);
 
-    const { error: authError } = await supabase.auth.updateUser({ password });
+    try {
+      const { error: authError } = await supabase.auth.updateUser({ password });
 
-    if (authError) {
-      toast.error('Não foi possível atualizar a senha.');
+      if (authError) {
+        toast.error('Não foi possível atualizar a senha.');
+        return;
+      }
+
+      const { error: profileError } = await supabase
+        .from('perfis')
+        .update({ senha_temporaria: false })
+        .eq('id', user.id);
+
+      if (profileError) {
+        toast.error('Não foi possível registrar a nova senha.');
+        return;
+      }
+
+      await refreshProfile?.(user.id);
+      toast.success('Senha atualizada com sucesso!');
+      navigate('/dashboard');
+    } catch (error) {
+      console.error('Erro ao alterar senha:', error);
+      toast.error('Ocorreu um erro inesperado.');
+    } finally {
       setIsSubmitting(false);
-      return;
     }
-
-    const { error: profileError } = await supabase
-      .from('perfis')
-      .update({ senha_temporaria: false })
-      .eq('id', user.id);
-
-    if (profileError) {
-      toast.error('Não foi possível registrar a nova senha.');
-      setIsSubmitting(false);
-      return;
-    }
-
-    const refreshed = await refreshProfile?.(user.id);
-    toast.success('Senha atualizada com sucesso!');
-
-    const destination = refreshed?.perfil === 'admin' ? '/admin' : '/assistentes';
-    navigate(destination);
   };
 
   if (!user) {
