@@ -13,7 +13,7 @@ export function useAuth() {
     try {
       const { data, error } = await supabase
         .from('perfis')
-        .select('id, email, nome, perfil, ativo, senha_temporaria, created_at')
+        .select('id, email, nome, perfil, ativo, senha_temporaria, acesso_dashboard, created_at')
         .eq('id', userId)
         .single();
 
@@ -26,7 +26,8 @@ export function useAuth() {
         const normalized = {
           ...data,
           role: data.perfil,
-          senha_temporaria: data.senha_temporaria ?? false
+          senha_temporaria: data.senha_temporaria ?? false,
+          acesso_dashboard: data.acesso_dashboard ?? false,
         } satisfies Profile & { role: Profile['perfil'] };
         
         setProfile(normalized);
@@ -44,14 +45,16 @@ export function useAuth() {
     const initialize = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        
-        if (mounted) {
-          if (session?.user) {
-            setUser(session.user);
-            await fetchProfile(session.user.id);
-          }
-          setLoading(false);
+
+        if (!mounted) return;
+
+        if (session?.user) {
+          setUser(session.user);
+          // Não bloqueia o estado de autenticação enquanto carrega o perfil
+          void fetchProfile(session.user.id);
         }
+
+        setLoading(false);
       } catch (error) {
         console.error('[useAuth] Erro na inicialização:', error);
         if (mounted) setLoading(false);
@@ -65,7 +68,8 @@ export function useAuth() {
 
       if (event === 'SIGNED_IN' && session?.user) {
         setUser(session.user);
-        await fetchProfile(session.user.id);
+        // Evita travar a UI caso a busca de perfil demore
+        void fetchProfile(session.user.id);
         setLoading(false);
       } else if (event === 'SIGNED_OUT') {
         setUser(null);
@@ -82,6 +86,19 @@ export function useAuth() {
 
   const signOut = async () => {
     setLoading(true);
+    // LGPD: registra saída ANTES de deslogar (precisa estar autenticado para o insert)
+    if (user?.id) {
+      try {
+        await supabase.from('logs_auditoria').insert({
+          user_id: user.id,
+          acao: 'SAIDA',
+          detalhes: { evento: 'logout', mensagem: 'Logout realizado no sistema' },
+          user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
+        });
+      } catch (e) {
+        console.error('[useAuth] Erro ao registrar log de saída:', e);
+      }
+    }
     await supabase.auth.signOut();
     setUser(null);
     setProfile(null);

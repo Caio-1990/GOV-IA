@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    /* Tokens padrão do shadcn (mantidos como fallback) */
     --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
 
@@ -91,11 +92,32 @@
 }
 
 @layer base {
+  :root {
+    /* Tokens globais Gov IA – paleta institucional */
+    --gov-bg-main: #050B17;
+    --gov-bg-secondary: #0B1221;
+    --gov-bg-surface: #0F1625;
+    --gov-bg-card: #1C1C1E;
+    --gov-blue: #1A2F5A;
+    --gov-green-soft: #1B4332;
+    --gov-green-strong: #2D6A4F;
+    --gov-gold: #D4A017;
+    --gov-text: #F8F9FA;
+  }
+
   * {
     @apply border-border;
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+    /* Fundo padrão usando paleta Gov IA para reforçar o dark mode institucional */
+    background-color: var(--gov-bg-main);
+    color: var(--gov-text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  .font-sora {
+    font-family: "Sora", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
 }

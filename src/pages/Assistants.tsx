@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
 import { supabase, type Assistant } from '@/lib/supabase';
 import { useAuth } from '@/hooks/useAuth';
 import { GovButton } from '@/components/ui/GovButton';
 import { Bot, Search, Star, ArrowRight, Lock } from 'lucide-react';
 import { toast } from 'sonner';
+import { isSuporteUser } from '@/lib/interno';
 
 const MODEL_OPTIONS = [
   { value: 'gpt', label: 'Gpt' },
@@ -16,18 +17,12 @@ const MODEL_OPTIONS = [
 ];
 
 const Assistants = () => {
-  const { profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const [assistants, setAssistants] = useState<Assistant[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [modelMap, setModelMap] = useState<Record<string, string>>({});
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (profile?.id) {
-      fetchAssistants();
-    }
-  }, [profile]);
 
   const fetchAssistants = async () => {
     setLoading(true);
@@ -43,13 +38,14 @@ const Assistants = () => {
       let filtered = allAssistants || [];
 
       if (profile?.perfil !== 'admin') {
-        const { data: permissions, error: permError } = await supabase
+        const { data: permissions, error: permError } = await (supabase as any)
+          .schema('gov_ai')
           .from('permissoes_assistentes')
           .select('assistente_id')
           .eq('user_id', profile?.id);
 
-        if (!permError && permissions) {
-          const allowedIds = permissions.map((p) => p.assistente_id);
+        if (!permError && permissions && permissions.length > 0) {
+          const allowedIds = permissions.map((p: { assistente_id: string }) => p.assistente_id);
           filtered = filtered.filter((a) => allowedIds.includes(a.id));
         } else {
           filtered = [];
@@ -69,6 +65,22 @@ const Assistants = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (profile?.id) {
+      fetchAssistants();
+    } else if (!authLoading && !profile?.id) {
+      setLoading(false);
+      setAssistants([]);
+    }
+  }, [profile?.id, authLoading]);
+
+  if (!authLoading && !user) {
+    return <Navigate to="/" replace />;
+  }
+  if (!authLoading && user && isSuporteUser(profile?.email)) {
+    return <Navigate to="/interno/chamados" replace />;
+  }
 
   const filteredAssistants = assistants.filter(
     (a) =>

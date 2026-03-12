@@ -6,19 +6,41 @@ import {
   LayoutDashboard, 
   Bot, 
   LogOut,
-  Shield
+  Shield,
+  Settings,
+  ShieldCheck,
+  FileKey2,
+  Headphones
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
+import { isSuporteUser } from '@/lib/interno';
 
 const Sidebar = () => {
   const { profile, signOut } = useAuth();
   const location = useLocation();
 
-  const menuItems = [
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
-    { icon: Bot, label: 'Assistentes', path: '/assistentes' },
-  ];
+  // Suporte (chamado.gov_ia): só vê Chamados
+  const isSuporte = isSuporteUser(profile?.email) && profile?.perfil === 'admin';
+  const menuItems = isSuporte
+    ? [{ icon: Headphones, label: 'Chamados', path: '/interno/chamados' }]
+    : (() => {
+        const canSeeDashboard = profile?.perfil === 'admin' || profile?.acesso_dashboard === true;
+        const baseItems = [
+          ...(canSeeDashboard ? [{ icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' }] : []),
+          { icon: Bot, label: 'Assistentes', path: '/assistentes' },
+          { icon: FileKey2, label: 'Privacidade', path: '/privacidade' },
+          { icon: Headphones, label: 'Suporte', path: '/suporte' },
+        ];
+        const adminItems =
+          profile?.perfil === 'admin'
+            ? [
+                { icon: ShieldCheck, label: 'Admin', path: '/admin' },
+                { icon: Settings, label: 'Configurações', path: '/configuracoes' },
+              ]
+            : [];
+        return [...baseItems, ...adminItems];
+      })();
 
   return (
     <aside className="w-64 shrink-0 bg-[#0B1221] border-r border-[#2D6A4F]/30 flex flex-col h-screen sticky top-0">
@@ -28,7 +50,7 @@ const Sidebar = () => {
         </div>
         <div>
           <h1 className="text-lg font-bold text-[#F8F9FA] leading-tight">Gov IA</h1>
-          <p className="text-xs text-[#F8F9FA]/40">Painel interno</p>
+          <p className="text-xs text-[#F8F9FA]/40">{isSuporte ? 'Chamados' : 'Painel interno'}</p>
         </div>
       </div>
 
@@ -57,7 +79,7 @@ const Sidebar = () => {
         <div className="bg-[#1A2F5A]/20 rounded-2xl p-4 mb-4">
           <p className="text-[10px] uppercase tracking-widest text-[#F8F9FA]/40 mb-1">Usuário</p>
           <p className="text-sm font-bold text-[#F8F9FA] truncate">{profile?.nome}</p>
-          <p className="text-[11px] text-[#D4A017] capitalize">{profile?.perfil}</p>
+          <p className="text-[11px] text-[#D4A017] capitalize">{isSuporte ? 'suporte' : profile?.perfil}</p>
         </div>
         <button
           onClick={signOut}
@@ -66,6 +88,15 @@ const Sidebar = () => {
           <LogOut className="w-5 h-5" />
           <span className="font-medium">Sair</span>
         </button>
+        <p className="mt-3 text-center flex flex-wrap justify-center gap-x-2 gap-y-1">
+          <Link to="/termos-de-uso" className="text-[10px] text-[#F8F9FA]/40 hover:text-[#D4A017] transition-colors">
+            Termos de Uso
+          </Link>
+          <span className="text-[#F8F9FA]/30">•</span>
+          <Link to="/politica-privacidade" className="text-[10px] text-[#F8F9FA]/40 hover:text-[#D4A017] transition-colors">
+            Política de Privacidade
+          </Link>
+        </p>
       </div>
     </aside>
   );

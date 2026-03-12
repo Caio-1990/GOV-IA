@@ -11,8 +11,32 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     // Não especificamos 'lock' - deixa o padrão do Supabase
   },
   db: {
-    schema: 'gov_ai'
-  }
+    schema: 'gov_ai',
+  },
+});
+
+// Cliente auxiliar sem sessão persistida, usado para operações administrativas
+// que não devem alterar o token de autenticação atual no navegador.
+const memoryStorage = {
+  getItem: (_key: string) => null,
+  setItem: (_key: string, _value: string) => {
+    // noop
+  },
+  removeItem: (_key: string) => {
+    // noop
+  },
+};
+
+export const supabaseAdminClient = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+    storage: memoryStorage as any,
+  },
+  db: {
+    schema: 'gov_ai',
+  },
 });
 
 export type Profile = {
@@ -22,6 +46,8 @@ export type Profile = {
   perfil: 'admin' | 'usuario';
   ativo: boolean;
   senha_temporaria: boolean;
+  /** Se true, o usuário (não admin) pode acessar a tela Dashboard; só admin vê dados de todos. */
+  acesso_dashboard?: boolean;
   created_at: string;
 };
 

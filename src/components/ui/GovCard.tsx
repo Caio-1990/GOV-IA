@@ -7,12 +7,13 @@ interface GovCardProps {
   title?: string;
   subtitle?: string;
   icon?: React.ReactNode;
+  isLoading?: boolean;
 }
 
-export const GovCard = ({ children, className, title, subtitle, icon }: GovCardProps) => {
+export const GovCard = ({ children, className, title, subtitle, icon, isLoading }: GovCardProps) => {
   return (
     <div className={cn(
-      "bg-[#1C1C1E] border border-[#2D6A4F]/30 rounded-xl overflow-hidden shadow-xl",
+      "bg-[#1C1C1E] border border-[#2D6A4F]/30 rounded-2xl overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.45)]",
       className
     )}>
       {(title || icon) && (
@@ -25,7 +26,15 @@ export const GovCard = ({ children, className, title, subtitle, icon }: GovCardP
         </div>
       )}
       <div className="p-6">
-        {children}
+        {isLoading ? (
+          <div className="space-y-3 animate-pulse">
+            <div className="h-4 rounded-full bg-[#0F1625]" />
+            <div className="h-4 rounded-full bg-[#0F1625]" />
+            <div className="h-4 rounded-full bg-[#0F1625] w-2/3" />
+          </div>
+        ) : (
+          children
+        )}
       </div>
     </div>
   );

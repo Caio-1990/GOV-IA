@@ -1,5 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { isSuporteUser } from '@/lib/interno';
 import { AlertTriangle } from 'lucide-react';
 import Login from './Login';
 
@@ -29,8 +30,15 @@ const Index = () => {
     );
   }
 
-  // Se não tem usuário, mostra login. Se tem, vai para assistentes.
-  return user ? <Navigate to="/assistentes" replace /> : <Login />;
+  if (user) {
+    const email = (user as { email?: string })?.email;
+    return isSuporteUser(email) ? (
+      <Navigate to="/interno/chamados" replace />
+    ) : (
+      <Navigate to="/assistentes" replace />
+    );
+  }
+  return <Login />;
 };
 
 export default Index;

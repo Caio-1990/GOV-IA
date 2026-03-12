@@ -13,6 +13,7 @@ import { cn, isValidUuid } from '@/lib/utils';
 
 const N8N_WEBHOOK_URL = import.meta.env.VITE_N8N_WEBHOOK_URL;
 const N8N_DOCUMENT_URL = import.meta.env.VITE_N8N_DOCUMENT_URL;
+const N8N_WEBHOOK_SECRET = import.meta.env.VITE_N8N_WEBHOOK_SECRET;
 
 const MODEL_OPTIONS = [
   { value: 'gpt', label: 'GPT-4o' },
@@ -201,7 +202,14 @@ const Chat = () => {
 
     try {
       // SE tem documentos → usa webhook de documentos
-      if (documents.length > 0 && N8N_DOCUMENT_URL) {
+      if (documents.length > 0) {
+        if (!N8N_DOCUMENT_URL) {
+          toast.error('Webhook de documentos não configurado.');
+          setIsTyping(false);
+          setIsSending(false);
+          return;
+        }
+
         const arquivos = documents.map((doc) => ({
           nome: doc.nome,
           tipo: doc.tipo,
@@ -209,9 +217,11 @@ const Chat = () => {
           base64: doc.base64,
         }));
 
+        const docHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (N8N_WEBHOOK_SECRET) docHeaders['X-Webhook-Secret'] = N8N_WEBHOOK_SECRET;
         const response = await fetch(N8N_DOCUMENT_URL, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: docHeaders,
           body: JSON.stringify({
             conversa_id: conversationId,
             assistente_id: assistant.id,
@@ -225,7 +235,13 @@ const Chat = () => {
         if (!response.ok) {
           console.error('[Chat] Webhook documentos falhou:', response.status, await response.text().catch(() => ''));
           toast.error('Erro ao processar documento. Tente novamente.');
+          setIsTyping(false);
+          setIsSending(false);
+          return;
         }
+
+        // Após o processamento de documentos, força um refresh das mensagens
+        await fetchMessages(conversationId!);
         setDocuments([]);
       } else {
         // SE não tem documentos → usa webhook de chat normal
@@ -237,9 +253,11 @@ const Chat = () => {
         }
 
         try {
+          const chatHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+          if (N8N_WEBHOOK_SECRET) chatHeaders['X-Webhook-Secret'] = N8N_WEBHOOK_SECRET;
           const response = await fetch(N8N_WEBHOOK_URL, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: chatHeaders,
             body: JSON.stringify({
               conversa_id: conversationId,
               assistente_id: assistant.id,
