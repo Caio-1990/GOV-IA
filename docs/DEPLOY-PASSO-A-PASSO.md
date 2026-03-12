@@ -304,7 +304,7 @@ Objetivo: informar ao Supabase que o seu app está em `https://govia.flowbee.com
 
 | Problema | O que verificar |
 |----------|------------------|
-| Página em branco | Abra o console (F12). Erro 404 em rotas como `/dashboard`? O projeto já inclui `public/_redirects` para fallback SPA. Se estiver no Cloudflare Pages, isso deve funcionar automaticamente. |
+| Página em branco | Abra o console (F12). Erro 404 em rotas como `/dashboard`? O wrangler está configurado com `not_found_handling: single-page-application`, que já faz o fallback SPA. |
 | "Invalid redirect URL" | Conferir Redirect URLs no Supabase e incluir exatamente a URL de produção. |
 | Build falha | Conferir comando (`pnpm build` ou `npm run build`) e variáveis obrigatórias. |
 | Domínio não resolve | Esperar propagação DNS (até 24h; em geral bem menos). |
