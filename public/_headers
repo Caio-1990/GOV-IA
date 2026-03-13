@@ -1,7 +1,23 @@
-# Security headers (Cloudflare Pages, Netlify)
+# Security headers
 /*
+  # Previne clickjacking
   X-Frame-Options: DENY
+  
+  # Previne MIME type sniffing
   X-Content-Type-Options: nosniff
+  
+  # Proteção XSS adicional (legacy, mas ainda útil)
+  X-XSS-Protection: 1; mode=block
+  
+  # Política de Referrer
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  
+  # Controla permissões de APIs do navegador
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  
+  # HSTS - força HTTPS por 1 ano
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  
+  # Content Security Policy - controla de onde recursos podem ser carregados
+  # Ajuste os domínios do Supabase conforme seu projeto
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://https://ycgthzjryxkyyticrogj.supabase.co wss://https://ycgthzjryxkyyticrogj.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
