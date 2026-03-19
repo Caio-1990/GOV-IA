@@ -19,4 +19,4 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
   
   # Content Security Policy - controla de onde recursos podem ser carregados
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://ycgthzjryxkyyticrogj.supabase.co wss://ycgthzjryxkyyticrogj.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://ycgthzjryxkyyticrogj.supabase.co wss://ycgthzjryxkyyticrogj.supabase.co https://n8n.flowbee.com.br; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
